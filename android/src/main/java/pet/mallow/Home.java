@@ -4,7 +4,7 @@ import android.content.*;
 import android.os.*;
 import android.webkit.*;
 import android.widget.Toast;
-import android.util.Base64;
+
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
@@ -15,6 +15,11 @@ public class Home extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
+        web.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        if(Build.VERSION.SDK_INT>=29){
+            getWindow().setNavigationBarContrastEnforced(false);
+            getWindow().setStatusBarContrastEnforced(false);
+        }
         setContentView(web);
         if(Build.VERSION.SDK_INT>=30)web.setOnApplyWindowInsetsListener((v,insets)->{
             android.graphics.Insets i=insets.getInsets(WindowInsetsCompatType());
@@ -34,6 +39,7 @@ public class Home extends Activity {
     }
     int WindowInsetsCompatType(){return android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout();}
     public class Files {
+        @JavascriptInterface public boolean called(){return getIntent().getBooleanExtra("visit",false);}
         @JavascriptInterface public void write(String json){
             runOnUiThread(()->{
                 pending=json;
@@ -69,17 +75,11 @@ public class Home extends Activity {
         }catch(Exception ex){Toast.makeText(this,"Could not open the cat file",Toast.LENGTH_SHORT).show();}
     }
     protected void onPause(){
-        web.evaluateJavascript("window.widgetScenes && widgetScenes()",value->{
-            if(value==null||value.length()<10)return;
-            try {
-                org.json.JSONArray scenes=new org.json.JSONArray(value);
-                for(int i=0;i<scenes.length();i++){
-                    try(FileOutputStream out=openFileOutput("scene"+i+".jpg",MODE_PRIVATE)){
-                        out.write(Base64.decode(scenes.getString(i),Base64.DEFAULT));
-                    }
-                }
-                Widget.refresh(this);
-            }catch(Exception ex){android.util.Log.w("Mallow","Widget refresh",ex);}
+        web.evaluateJavascript("window.widgetState && widgetState()",value->{
+            if(value==null||!value.startsWith("["))return;
+            getSharedPreferences("cat",MODE_PRIVATE).edit().putString("state",value)
+                .putLong("saved",System.currentTimeMillis()).apply();
+            Widget.refresh(this);
         });
         web.onPause();
         super.onPause();

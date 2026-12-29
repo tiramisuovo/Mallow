@@ -24,13 +24,11 @@
       display: block;
       touch-action: none;
     }
-    nav {
-      position: fixed;
-      bottom: 4%;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 8px;
+    html,
+    body,
+    canvas {
+      background: transparent;
+      overflow: hidden;
     }
     button,
     select {
@@ -60,7 +58,7 @@
       touch-action: pan-y;
     }
     dialog::backdrop {
-      background: #48232755;
+      background: transparent;
     }
     h2 {
       margin: 0;
@@ -86,13 +84,10 @@
     }
   </style>
   <canvas></canvas>
-  <nav>
-    <button id="toy">Yarn</button><button id="bug">Moth</button
-    ><button id="prefs">Settings</button>
-  </nav>
   <dialog>
     <button id="done">Done</button>
     <h2>Mallow</h2>
+    <p><button id="toy">Yarn</button> <button id="bug">Moth</button></p>
     <p>
       Tap nearby to call. Stroke across the fur, or hold still for a moment and
       drag to lift.
@@ -122,6 +117,6 @@
   </dialog>
   <script src="mind.js"></script>
   <script src="cat.js"></script>
-  <script src="room.js"></script>
+
   <script src="app.js"></script>
 </html>

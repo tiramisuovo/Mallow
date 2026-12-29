@@ -1,3 +1,3 @@
 <ImageView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/scene"
  android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"
- android:background="#efd1ae" android:src="@drawable/room" android:contentDescription="Visit Mallow"/>
+ android:background="@android:color/transparent" android:src="@drawable/cat0r_sit0" android:contentDescription="Visit Mallow"/>

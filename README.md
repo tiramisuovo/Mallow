@@ -1,28 +1,33 @@
-# Mallow
+# Mallow 1.1
 
 A small, offline cat companion. Time away restores energy and lets irritation fade. There are no reminders, deadlines or care requirements.
 
 ## Windows 10/11 x64
 
-Extract the full Windows ZIP and run **Mallow.exe** inside the folder. Keep the resources folder beside it. The portable build is unsigned. Windows may display an unknown publisher warning. No administrator privileges are required.
+Quit any running copy of Mallow. Extract the full Windows ZIP into a new folder and run **Mallow.exe** inside the folder. Keep the resources folder beside it. The portable build is unsigned. Windows may display an unknown publisher warning. No administrator privileges are required.
 
 Mallow lives on the primary display. Right-click the cat or click its tray icon for settings. The tray menu also offers a visibility switch, two toys and Quit. Choose a toy and click or drag on the desktop to place it. That one gesture takes over desktop input. Right-click to cancel. Otherwise pointer events pass through outside the cat's bounding area. Enable Follow pointer for occasional visits.
 
-A local Windows PowerShell helper checks the foreground window rectangle and the shell's user notification state every 650 ms. Mallow can jump onto the foreground window's top edge when there is space, and returns to the work area bottom. Fullscreen detection uses primary display coverage and shell reports for presentation, busy and fullscreen states. App-specific slide shows in ordinary windows may go undetected. A managed device blocking PowerShell or Add-Type can disable these features. Use the tray to hide manually. Multi-monitor roaming is not implemented.
+A local Windows PowerShell helper checks the foreground window rectangle and the shell's user notification state every 650 ms. Mallow can jump onto the foreground window's top edge when there is space, and also wander across the primary work area. Drag the cat to set a temporary resting location. Fullscreen detection uses primary display coverage and shell reports for presentation, busy and fullscreen states. App-specific slide shows in ordinary windows may go undetected. A managed device blocking PowerShell or Add-Type can disable these features. Use the tray to hide manually. Multi-monitor roaming is not implemented.
 
 ## Android
 
-Install Mallow.apk on Android 8 or later with a current Android System WebView. This is a test-signed APK for sideloading. Open Mallow once, then go Home. Long-press an empty area, select Widgets, find Mallow and drag it onto an empty launcher page. Long-press the widget to expand it. Page creation and the exact grid depend on the launcher. Tap the scene to open the interactive room. No overlay, Internet, notification or background service permission is used.
+Install Mallow-1.1.apk on Android 8 or later with an up-to-date Android System WebView. The supplied test APK uses the same test key as the original download. Install over the original to keep your cat. Export before uninstalling. On the home screen, open the launcher's widget picker, find Mallow, drag it onto the wallpaper and resize it. If an older widget stays cached, remove just the widget and add it again.
 
-[Android widget limitations](https://developer.android.com/develop/ui/views/appwidgets/overview#limitations) restrict gestures and layouts. A standard RemoteViews widget cannot host this custom Canvas/WebView. [Scheduled updates](https://developer.android.com/develop/ui/views/appwidgets/advanced#update-periodically) have a 30-minute minimum interval and may be deferred. When the activity pauses it renders four small stills using the current coat, visibility and size. The provider requests hourly updates to pick morning, daytime, evening or nighttime. These are representative scenes, not live simulation. Before the first save a bundled illustration is used. The app animates continuously while visible, with changing sunlight and a gradual dusk tint.
+Tap the widget to call the cat and open the smooth interactive activity. Android displays the system wallpaper through the transparent WebView and window. No wallpaper screenshot, floating overlay, Internet access, background service or notification is used. Back returns to the launcher. The interactive activity occupies the screen and receives touches while open. The widget itself occupies its grid cells, including its transparent pixels.
+
+### Launcher animation
+
+[Android RemoteViews](https://developer.android.com/reference/android/widget/RemoteViews) supports ViewFlipper and ImageView. [Widget gestures](https://developer.android.com/develop/ui/views/appwidgets/overview#limitations) are launcher-controlled. The launcher can flip transparent PNG poses exported from the original rig. The provider supplies a walk, stretch and grooming sequence or a calm resting sequence, using time, last position, sleep, playfulness, size and coat. Routes repeat until the next update. The launcher controls playback and may pause it, show only one pose or add its own widget chrome. Tap for continuous autonomous behaviour and direct gestures. Hidden cats can be restored from the app menu.
+
+Active poses request 180 ms per frame, Quiet uses 340 ms and resting poses use 1350 ms. The app requests a new route on resize, leaving the activity and roughly every 30 minutes, the [minimum scheduled update period](https://developer.android.com/develop/ui/views/appwidgets/advanced#update-periodically). No per-frame service, alarm or network request is needed.
 
 ## Spending time together
 
-- Tap near Mallow to call. On Windows tap the cat itself.
-- Stroke across the fur without pausing. For a lift, press for about half a second before dragging. Release above the desired spot. The cat lands on an available surface.
-- In the room, select Yarn or Moth and drag or tap. Tap the same button again to put it away.
-- Short sessions are fine. Waking a sleeping cat or repeated handling can trigger a swat or retreat. A happy stroke can produce a slow blink, roll and optional synthesized purr.
-- Try Quiet for 15 fps, Balanced for 30 or Smooth for up to 60. Sleep caps motion at 12 fps. The room background is cached. The desktop clears only the animated regions. Electron includes a Chromium runtime and uses more memory than a native sprite.
+- Right-click Mallow on Windows. In the Android activity, hold still for about three quarters of a second anywhere to open the contextual menu. The launcher reserves long presses for moving and resizing widgets.
+- Tap to call. Stroke across the fur immediately to pet. To lift, hold for about half a second and start dragging before the menu opens.
+- Choose Yarn or Moth in the menu, then tap or drag to play for one gesture. Signs of affection or sleep appear briefly when relevant.
+- Quiet, Balanced and Smooth cap interactive playback at 15, 30 and 60 fps. Sleep caps it at 12 fps. Electron includes Chromium and uses more memory than a native sprite.
 
 ## Share one cat
 
@@ -32,7 +37,7 @@ The file includes a random cat ID, stable personality, learned habits, coat and 
 
 ## Build and test
 
-Use Node.js 24. Run `node mind.test.js` with no dependencies. For renderer tests install Playwright using `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. Serve the assets with `python3 -m http.server 8061 --bind 127.0.0.1 --directory web`. In another terminal run `node checks/render.cjs`. CHROMIUM_PATH can select an installed Chromium. These tests mock the Electron bridge.
+Use Node.js 24. Run `node mind.test.js` with no dependencies. For renderer tests install Playwright using `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. Serve the assets with `python3 -m http.server 8061 --bind 127.0.0.1 --directory web`. In another terminal run `node checks/render.cjs`. CHROMIUM_PATH can select an installed Chromium. These tests simulate both host bridges. Run `bash checks/widget.sh` with JDK 21 for route and sprite checks. With the same local server, `node checks/sprites.cjs` regenerates launcher assets after rig edits.
 
 On Windows run `npm ci`, then `npm start` or `npm run dist` for a portable executable in dist. The supplied ZIP uses the unpacked official Electron 45.8.2 win32-x64 runtime. To reproduce that layout replace resources/default_app.asar with a resources/app directory containing package.json, windows and web. Copy windows/watch.ps1 to resources/windows/watch.ps1 and rename electron.exe to Mallow.exe. Retain both license files.
 
@@ -41,7 +46,7 @@ For Android use Linux or WSL, a JDK 21, zip and Android SDK command line tools. 
 ## Code map and verification
 
 - web/mind.js handles state, merging, weighted decisions, interrupts and motion. Add actions to the validation list and the weighted choices in Mind.choose.
-- web/cat.js draws a procedural articulated rig with blended poses. web/room.js draws the environment. web/app.js coordinates input, render scheduling and host integration.
+- web/cat.js draws a procedural articulated rig with blended poses. web/app.js coordinates input, render scheduling and host integration.
 - windows contains Electron IPC, tray and foreground detection. android/src/main contains the native WebView host, document picker and widget.
 
-The builds were prepared on Linux. Before distribution check a real Windows taskbar, scaled displays, slideshow switching, click-through, export and tray exit. On Android check launcher resizing, overnight widget updates, screen rotation, document import and offline relaunch. Check cross-device round trips with two copies of one save. Battery consumption and native memory use have not been profiled.
+The builds were prepared on Linux. Before distribution check a real Windows taskbar, scaled displays, slideshow switching, click-through, export and tray exit. On Android check wallpaper transparency, launcher resizing, playback after screen unlock, rotation, widget taps, long press and offline relaunch. Check cross-device round trips with two copies of one save. Battery consumption and native memory use have not been profiled.

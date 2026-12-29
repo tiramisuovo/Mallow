@@ -31,9 +31,16 @@ let previousToy,
   audioCtx,
   last = 0,
   paused = false,
-  env,
-  background = document.createElement("canvas"),
-  stamp = "";
+  env;
+function cycle(hour) {
+  const sun = clamp((hour - 6) / 12);
+  return {
+    hour,
+    sun,
+    light: clamp(0.5 + 5 * Math.sin((Math.PI * (hour - 6)) / 12)),
+    objects: [0.08, 0.47, 0.9],
+  };
+}
 function save() {
   localStorage.cat = JSON.stringify(m.save());
   localStorage.options = JSON.stringify(settings);
@@ -52,13 +59,15 @@ function resize() {
     W / 175,
     H / 155,
   );
-  floor = desk ? H - 6 : H * 0.72 + Math.min(W / 400, H / 535) * 53;
+  floor = H - 8 * z;
   y = clamp(y ?? floor, 100 * z, floor);
-  stamp = "";
+  jump = null;
 }
 const px = (u) => 78 * z + u * (W - 156 * z),
   unit = (v) => clamp((v - 78 * z) / (W - 156 * z));
-let jump = null;
+let landing = desk ? 1 : 0.81,
+  jump = null,
+  pressTimer;
 function frame(now) {
   if (paused || document.hidden) return;
   const elapsed = now - last;
@@ -74,18 +83,7 @@ function frame(now) {
   env = cycle(date.getHours() + date.getMinutes() / 60);
   if (desk && edge) env.objects.push(unit((edge.left + edge.right) / 2));
   if (cursor != null && settings.follow) env.cursor = unit(cursor);
-  if (!desk) {
-    const key = date.getMinutes() + "-" + date.getHours();
-    if (stamp !== key) {
-      background.width = canvas.width;
-      background.height = canvas.height;
-      let b = background.getContext("2d");
-      b.scale(canvas.width / W, canvas.height / H);
-      room(b, W, H, env);
-      stamp = key;
-    }
-    c.drawImage(background, 0, 0, W, H);
-  } else {
+  {
     // Clear just the previous sprite and prop bounds on large desktops.
     if (x != null) c.clearRect(x - 135 * z, y - 165 * z, 270 * z, 260 * z);
     if (previousToy)
@@ -97,7 +95,10 @@ function frame(now) {
     return;
   }
   env.span = (W - 156 * z) / z;
+  const previous = m.a;
   m.step(dt, env);
+  if (previous !== m.a && ["walk", "run", "zoom"].includes(m.a))
+    landing = desk && Math.random() < 0.55 ? 1 : 0.06 + Math.random() * 0.92;
   x = px(m.s.x);
   if (held) {
     jump = null;
@@ -105,7 +106,7 @@ function frame(now) {
     y = held.y;
     m.s.x = unit(x);
   } else {
-    let target = floor;
+    let target = clamp(landing * (floor - 115 * z) + 115 * z, 115 * z, floor);
     if (
       desk &&
       edge &&
@@ -115,12 +116,7 @@ function frame(now) {
       edge.top < floor
     )
       target = edge.top;
-    if (
-      !desk &&
-      Math.abs(m.s.x - 0.44) < 0.145 &&
-      ["sit", "sleep", "groom"].includes(m.a)
-    )
-      target = H * 0.72 + Math.min(W / 400, H / 535) * 12;
+
     if (!jump && Math.abs(target - y) > 24 * z) {
       jump = {
         from: y,
@@ -182,6 +178,22 @@ function frame(now) {
     c.restore();
   }
   cat.draw(c, m, x, y, z, dt);
+  if (m.a === "sleep" || (["blink", "roll"].includes(m.a) && m.age < 1.7)) {
+    const night = m.a === "sleep",
+      phase = night ? (m.age % 3) / 3 : m.age / 1.7;
+    c.save();
+    c.globalAlpha = Math.sin(Math.PI * phase) * 0.86;
+    c.font = "bold " + 16 * z + "px system-ui";
+    c.fillStyle = night ? "#b0c8ee" : "#f08086";
+    c.shadowColor = "#67353266";
+    c.shadowBlur = 2;
+    c.fillText(
+      night ? "z" : "♥",
+      x + 24 * m.face * z,
+      y - (night ? 57 + phase * 35 : 80 + phase * 24) * z,
+    );
+    c.restore();
+  }
   if (desk) desk.bounds({ x, y, z, lock: !!down || panel.open || !!mode });
 }
 function loop(now) {
@@ -217,7 +229,15 @@ function toss(e) {
   m.touch("play", unit(e.clientX));
 }
 canvas.onpointerdown = (e) => {
-  if (!settings.visible || down || e.button !== 0) return;
+  if (down || e.button !== 0) return;
+  if (!desk)
+    pressTimer = setTimeout(() => {
+      if (!held && !down?.pet && !mode) {
+        down = null;
+        openSettings();
+      }
+    }, 720);
+  if (!settings.visible) return;
   canvas.setPointerCapture(e.pointerId);
   down = {
     id: e.pointerId,
@@ -228,10 +248,15 @@ canvas.onpointerdown = (e) => {
       Math.abs(e.clientX - x) < 64 * z &&
       Math.abs(e.clientY - y + 40 * z) < 50 * z,
   };
-  if (mode) toss(e);
+  if (mode) {
+    clearTimeout(pressTimer);
+    toss(e);
+  }
 };
 canvas.onpointermove = (e) => {
   if (!down || down.id !== e.pointerId) return;
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6)
+    clearTimeout(pressTimer);
   if (mode && toy) {
     toy.x = e.clientX;
     toy.y = e.clientY;
@@ -255,15 +280,22 @@ canvas.onpointermove = (e) => {
   }
 };
 canvas.onpointerup = canvas.onpointercancel = (e) => {
+  clearTimeout(pressTimer);
   if (!down || down.id !== e.pointerId) return;
-  if (held) m.touch("drop", unit(held.x));
-  else if (mode) {
-    if (desk) select(mode);
+  if (held) {
+    landing = clamp((held.y - 115 * z) / (floor - 115 * z));
+    m.touch("drop", unit(held.x));
+  } else if (mode) {
+    select(mode);
   } else if (!down.pet) m.touch("tap", unit(e.clientX));
   held = down = null;
   save();
 };
-for (let k of ["toy", "bug"]) $("#" + k).onclick = () => select(k);
+for (let k of ["toy", "bug"])
+  $("#" + k).onclick = () => {
+    if (settings.visible) select(k);
+    panel.close();
+  };
 function openSettings() {
   $("#coat").selectedIndex = m.s.coat;
   for (let k in settings) {
@@ -286,13 +318,11 @@ $("#coat").onchange = (e) => {
   m.s.coatTime = Date.now();
   save();
 };
-$("#prefs").onclick = openSettings;
+canvas.oncontextmenu = (e) => e.preventDefault();
 $("#done").onclick = () => panel.close();
 $("#follow").parentElement.hidden = !desk;
 if (!desk) $("#follow").parentElement.style.display = "none";
 if (desk) {
-  $("nav").hidden = true;
-  $("nav").style.display = "none";
   desk.on((event, data) => {
     if (event === "pointer") cursor = data;
     if (event === "scene") {
@@ -351,14 +381,6 @@ $("#file").onchange = async (e) => {
   if (e.target.files[0]) window.importCat(await e.target.files[0].text());
   e.target.value = "";
 };
-window.snapshot = () => {
-  save();
-  const thumb = document.createElement("canvas");
-  thumb.width = 480;
-  thumb.height = Math.min(920, (480 * H) / W);
-  thumb.getContext("2d").drawImage(canvas, 0, 0, thumb.width, thumb.height);
-  return thumb.toDataURL("image/jpeg", 0.91).split(",")[1];
-};
 window.onresize = resize;
 resize();
 save();
@@ -373,37 +395,16 @@ window.onkeydown = (e) => {
 };
 requestAnimationFrame(loop);
 panel.onclose = () => desk?.panel(false);
-// Render low-cost home screen alternatives once per visit. The launcher can
-// switch scenes later without loading a WebView or running a simulation.
-window.widgetScenes = () => {
+window.widgetState = () => {
   save();
-  return [1, 8, 13, 18].map((hour, i) => {
-    const thumb = document.createElement("canvas");
-    thumb.width = 400;
-    thumb.height = 650;
-    const g = thumb.getContext("2d");
-    room(g, 400, 650, cycle(hour));
-    if (settings.visible) {
-      const pose = new Cat();
-      const u = [0.44, 0.14, m.s.x, 0.82][i];
-      const action = ["sleep", "stretch", "sit", "groom"][i];
-      pose.draw(
-        g,
-        {
-          s: m.s,
-          a: action,
-          t: 0.5,
-          face: u > 0.6 ? -1 : 1,
-          age: 1,
-          left: 1,
-          speed: 0,
-        },
-        78 + 244 * u,
-        i === 0 ? 482 : 520,
-        settings.size / 90,
-        1,
-      );
-    }
-    return thumb.toDataURL("image/jpeg", 0.88).split(",")[1];
-  });
+  return [
+    m.s.coat,
+    settings.size,
+    settings.visible,
+    m.s.x,
+    m.a,
+    settings.fps,
+    m.data.traits[2],
+  ];
 };
+if (mobile && mobile.called && mobile.called()) m.touch("tap", m.s.x);

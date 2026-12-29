@@ -35,6 +35,7 @@ app.whenReady().then(() => {
     ...area(),
     show: false,
     transparent: true,
+    backgroundColor: "#00000000",
     frame: false,
     resizable: false,
     hasShadow: false,
