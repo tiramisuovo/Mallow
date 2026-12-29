@@ -1,4 +1,4 @@
-# Mallow 1.2
+# Mallow 1.3
 
 A small, offline cat companion. Time away restores energy and lets irritation fade. There are no reminders, deadlines or care requirements.
 
@@ -6,7 +6,7 @@ A small, offline cat companion. Time away restores energy and lets irritation fa
 
 Open the contextual menu and choose **Space**. Automatic uses compact mode on small surfaces. Compact keeps the wallpaper clear except for Mallow and passing visitors. Large introduces one temporary furnishing at a time. A minimum size still applies so that Mallow fits. In Automatic, the Android widget uses the larger layout at 250 × 300 dp or above when there is room around the selected cat size. In the interactive view Automatic starts at 325 × 310 CSS pixels with clearance for the rig. Try Compact on Windows if you prefer less movement.
 
-Tap an unoccupied part of a prop to invite Mallow to investigate. A post offers a scratch, a blanket invites kneading, a box offers cover and a platform provides a lookout. Items fade out between visits. While a visit is in progress its furniture stays put. Visitors range from rolling yarn to butterflies, a seasonal trinket and a rare firefly. A curious cat may stalk, watch or pounce. Sleep and quiet time take priority. Try the yarn or moth from the contextual menu to play directly.
+Tap an unoccupied part of a prop to invite Mallow to investigate. A post offers a scratch, a blanket invites kneading, a box offers cover and a wooden shelf or climbing platform provides a lookout. Items fade out between visits. While a visit is in progress its furniture stays put. Visitors range from rolling yarn to butterflies, a seasonal trinket and a rare firefly. A curious cat may stalk, watch or pounce. Sleep and quiet time take priority. Try the yarn or moth from the contextual menu to play directly.
 
 Save files from earlier releases remain readable. Optional preference counters track individual objects across installations. Update both devices before exchanging new saves, since older releases cannot interpret new pose names.
 
@@ -20,7 +20,7 @@ A local Windows PowerShell helper checks the foreground window rectangle and the
 
 ## Android
 
-Install Mallow-1.2.apk on Android 8 or later with an up-to-date Android System WebView. The supplied test APK uses the same test key as the original download. Install over the original to keep your cat. Export before uninstalling. On the home screen, open the launcher's widget picker, find Mallow, drag it onto the wallpaper and resize it. If an older widget stays cached, remove just the widget and add it again.
+Install Mallow-1.3.apk on Android 8 or later with an up-to-date Android System WebView. The supplied test APK uses the same test key as the original download. Install over the original to keep your cat. Export before uninstalling. On the home screen, open the launcher's widget picker, find Mallow, drag it onto the wallpaper and resize it. If an older widget stays cached, remove just the widget and add it again.
 
 Tap the widget to call the cat and open the smooth interactive activity. Android displays the system wallpaper through the transparent WebView and window. No wallpaper screenshot, floating overlay, Internet access, background service or notification is used. Back returns to the launcher. The interactive activity occupies the screen and receives touches while open. The widget itself occupies its grid cells, including its transparent pixels.
 

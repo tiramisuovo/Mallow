@@ -1,5 +1,5 @@
 // Props are drawn in two layers so rims, fabric and tunnel mouths can occlude paws.
-function prop(g, k, x, y, z, t, layer = false, alpha = 1, angle = 0) {
+function prop(g, k, x, y, z, t, layer = false, alpha = 1, angle = 0, load = 0) {
   const { sin, cos, PI } = Math;
   g.save();
   g.translate(x, y);
@@ -59,7 +59,7 @@ function prop(g, k, x, y, z, t, layer = false, alpha = 1, angle = 0) {
       );
     dot(u, v, r * 0.57, r * 0.57, "#f0b24e");
   }
-  if (!layer && furnishings[k]) dot(0, 0, 58, 4, "#673c3220");
+  if (!layer && furnishings[k] && k !== "shelf") dot(0, 0, 58, 4, "#673c3220");
   if (layer && !["box", "bag", "bed", "tunnel"].includes(k)) {
     g.restore();
     return;
@@ -105,20 +105,77 @@ function prop(g, k, x, y, z, t, layer = false, alpha = 1, angle = 0) {
         for (let j = -2; j <= 2; j++) flower(j * 22, -8, 2);
       }
       break;
-    case "cushion":
-    case "blanket": {
-      let quilt = k === "blanket";
-      box(-61, -18, 122, 18, quilt ? 5 : 9, quilt ? pine : "#b67c84", cocoa);
+    case "shelf": {
+      for (const side of [-1, 1]) {
+        g.save();
+        g.scale(side, 1);
+        box(37, -61, 7, 34, 2, "#946143", cocoa);
+        p("M14 -59 L42 -31 V-40 L23 -59Z", "#be8350", cocoa);
+        dot(40, -31, 1.4, 1.4, "#f5c87c");
+        g.restore();
+      }
+      box(-71, -71, 142, 13, 4, "#bd794a", "#885036");
+      p("M-71 -68L-63 -77H63L71 -68Z", "#f4ce98", "#a6633d");
+      box(-70, -68, 140, 3, 1, "#ffdda8");
       p(
-        "M-61 -14 Q-57 -32 0 -28 Q58 -31 61 -14 Q3 -6 -61 -14Z",
-        quilt ? sage : "#f6b6a2",
-        quilt ? pine : "#b67865",
+        "M-66 -62 q18 -3 40 0 t40 0 M30 -63 q16 3 34 0",
+        null,
+        "#87433188",
+        0.85,
       );
+      dot(-36, -62, 5, 1.2, null, "#985b39");
+      break;
+    }
+    case "cushion": {
+      // A soft linen gusset and a depressed top panel share a piped seam.
+      const fabric = g.createLinearGradient(0, -37, 0, 1);
+      ["#fff1d8", "#f5c2a6", "#e4a08b", "#ba726b", "#904e50"].forEach(
+        (color, i) => fabric.addColorStop(i / 4, color),
+      );
+      const seam =
+        "M-66 -14 C-43 -8 -32 " +
+        (-16 + load * 4) +
+        " 0 " +
+        (-14 + load * 3) +
+        " S45 -9 66 -14";
+      const outline =
+        "M-66 -14 Q-61 -22 -65 -31 Q-60 -32 -54 -28 C-28 -41 30 -39 54 -28 Q62 -33 65 -30 Q61 -21 66 -14 L69 -3 Q64 -1 56 -5 C37 2 -38 2 -56 -5 Q-64 -1 -69 -3Z";
+      p(outline, fabric, "#99575a", 1.1);
+      g.save();
+      g.clip(new Path2D(outline));
+      const hollow = g.createRadialGradient(0, -22, 3, 0, -22, 53);
+      hollow.addColorStop(0, "rgba(117,51,50," + (0.14 + 0.27 * load) + ")");
+      hollow.addColorStop(1, "#a8555000");
+      dot(0, -22, 55, 10 + load * 2, hollow);
+      for (let i = -64; i <= 64; i += 3)
+        p("M" + i + " -36q-3 17 0 36", null, "#fff5dc26", 0.55);
+      for (let j = 0; j < 10; j++)
+        p("M-66 " + (-33 + j * 3) + "q68 6 132 0", null, "#944f441f", 0.45);
+      for (const side of [-1, 1]) {
+        g.save();
+        g.scale(side, 1);
+        p(
+          "M65 -30 Q55 -22 42 -23 Q55 -20 59 -23 L48 -16 Q61 -21 65 -30 M68 -4L48 -10 Q55 -5 68 -4",
+          "#974f504f",
+        );
+        p("M58 -26 Q52 -24 41 -25 M57 -17 L50 -15", null, "#ffead0ba", 1.1);
+        g.restore();
+      }
+      p(seam, null, "#934e50", 2.6);
+      g.translate(0, -0.7);
+      p(seam, null, "#ffe0c0", 1.35);
+      g.translate(0, 3);
+      g.setLineDash([1.5, 2.3]);
+      p(seam, null, "#fdc9ae", 0.6);
+      g.restore();
+      break;
+    }
+    case "blanket": {
+      box(-61, -18, 122, 18, 5, pine, cocoa);
+      p("M-61 -14 Q-57 -32 0 -28 Q58 -31 61 -14 Q3 -6 -61 -14Z", sage, pine);
       for (let j = -3; j <= 3; j++) {
-        if (quilt) {
-          box(j * 16, -26, 3, 23, 1, "#fff3d879");
-          p("M" + j * 16 + " -3l1 6", null, cream, 2);
-        } else flower(j * 15, -17, 1.75);
+        box(j * 16, -26, 3, 23, 1, "#fff3d879");
+        p("M" + j * 16 + " -3l1 6", null, cream, 2);
       }
       break;
     }

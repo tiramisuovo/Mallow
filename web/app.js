@@ -81,7 +81,7 @@ function ground(level) {
   return 115 * z + level * (floor - 115 * z);
 }
 function base(f) {
-  return f.kind === "platform"
+  return ["shelf", "platform"].includes(f.kind)
     ? Math.max(ground(f.level), Math.min(floor, 219 * z))
     : ground(f.level);
 }
@@ -101,6 +101,8 @@ function drawThings(layer) {
       m.t,
       layer,
       clamp(Math.min(m.t - f.born, f.end - m.t) * 1.6),
+      0,
+      f.load || 0,
     );
   }
   if (e && layer) {
@@ -166,6 +168,18 @@ function frame(now) {
   )
     landing = desk && Math.random() < 0.55 ? 1 : 0.06 + Math.random() * 0.92;
   x = px(m.s.x);
+  const cushion = world.item;
+  if (cushion?.kind === "cushion") {
+    const pressure =
+      m.visit !== cushion || m.a === "walk"
+        ? 0
+        : m.a === "knead"
+          ? 0.78 + 0.2 * Math.sin(m.t * 7)
+          : 1;
+    cushion.load =
+      (cushion.load || 0) +
+      (pressure - (cushion.load || 0)) * (1 - Math.exp(-dt * 8));
+  }
   if (m.visit || m.tracking || toy) jump = null;
   if (held) {
     jump = null;
@@ -189,7 +203,13 @@ function frame(now) {
         at = m.a !== "walk";
       const up = at
         ? {
-            cushion: 19,
+            cushion: 25 - 6 * (f.load || 0),
+            shelf:
+              m.a === "sniff"
+                ? 0
+                : m.a === "climb"
+                  ? 73 * clamp(m.age * 1.4)
+                  : 73,
             bed: 15,
             blanket: 18,
             platform:

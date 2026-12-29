@@ -60,6 +60,12 @@ const furnishings = {
     ["watch", 4],
     ["sniff", 2],
   ],
+  shelf: [
+    ["climb", 1],
+    ["watch", 6],
+    ["blink", 2],
+    ["sit", 14],
+  ],
 };
 const randomRange = (a, b) => a + (b - a) * Math.random();
 function pick(items, weight) {

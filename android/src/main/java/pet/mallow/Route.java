@@ -10,7 +10,7 @@ final class Route {
             this.sprite=sprite; this.x=x; this.y=y;
         }
     }
-    static final List<String> props=Arrays.asList("box","bag","bed","cushion","blanket","post","plant","platform","tunnel");
+    static final List<String> props=Arrays.asList("box","bag","bed","cushion","blanket","post","plant","platform","tunnel","shelf");
     static final String[] visitors={"butterfly","leaf","feather","yarn","bubble","mouse","ladybug","bird","cup","season","firefly"};
     final List<Frame> frames=new ArrayList<>();
     final boolean resting;
@@ -38,8 +38,9 @@ final class Route {
         double end=x>.5?.04+.1*r.nextDouble():.86+.1*r.nextDouble();
         double y=.15+.72*r.nextDouble();
         baseX=resting?x:end;
-        baseY=item.equals("platform")?.94:Math.min(.94,y+.14);
-        double lift=item.equals("platform")?109:item.equals("bed")?14:
+        boolean elevated=item.equals("platform")||item.equals("shelf");
+        baseY=elevated?.94:Math.min(.94,y+.14);
+        double lift=item.equals("platform")?109:item.equals("shelf")?73:item.equals("bed")?14:
             item.equals("blanket")||item.equals("cushion")?18:0;
         double dest=bound(baseY-lift*width/170/Math.max(1,h-height));
         String dir=x>.5?"l":"r";
@@ -61,7 +62,10 @@ final class Route {
             for(int j=0;j<24;j++){
                 double u=j/23.;
                 double v=u;
-                if(item.equals("platform"))v=leg==0?Math.max(0,(u-.55)/.45):Math.min(1,u/.45);
+                if(elevated){
+                    double climb=Math.max(.45,Math.abs(dest-y)/.78);
+                    v=leg==0?Math.max(0,1-(1-u)/climb):Math.min(1,u/climb);
+                }
                 frames.add(new Frame(face+"_"+(fast?"run"+(j%6):"walk"+(j%8)),x+(end-x)*u,y+(dest-y)*v));
             }
             for(int j=0;j<16;j++){
@@ -70,7 +74,7 @@ final class Route {
                     case "post": pose="scratch"+j%4;break;
                     case "box":case "bag":case "tunnel":pose=(j<7?"hide":"peek")+j%2;break;
                     case "blanket":case "bed":case "cushion":pose="knead"+j%4;break;
-                    case "platform":case "plant":pose="watch"+j%3;break;
+                    case "shelf":case "platform":case "plant":pose="watch"+j%3;break;
                     default:pose="groom"+j%4;
                 }
                 frames.add(new Frame(face+"_"+pose,end,dest));

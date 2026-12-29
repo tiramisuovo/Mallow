@@ -38,7 +38,7 @@ const dir = fs.mkdtempSync(os.tmpdir() + "/mallow-");
         const x = 72 + 144 * walking,
           y =
             137 -
-            18 * clamp((walking - 0.58) * 2.5) -
+            19 * clamp((walking - 0.58) * 2.5) -
             8 * Math.sin(Math.PI * clamp((walking - 0.56) * 2.3));
         const a =
           t < 1.1
@@ -60,7 +60,18 @@ const dir = fs.mkdtempSync(os.tmpdir() + "/mallow-");
         pose.a = a;
         pose.speed = a === "walk" ? 0.17 : 0;
         const fade = clamp(t * 3) * (1 - off);
-        prop(ctx, "blanket", 216, 137, 1, t, false, fade);
+        prop(
+          ctx,
+          "cushion",
+          216,
+          137,
+          1,
+          t,
+          false,
+          fade,
+          0,
+          clamp((walking - 0.58) * 2.5),
+        );
         ctx.globalAlpha = fade;
         rig.draw(ctx, pose, x, y, 1, i === 0 ? 1 : 1 / 24);
         ctx.globalAlpha = 1;

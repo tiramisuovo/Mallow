@@ -154,7 +154,8 @@ class Cat {
           g.beginPath();
           g.moveTo(...p);
           g.lineTo(...v);
-          g.lineWidth = 10.5 - j * 0.095 + (pass ? 0 : 1.5);
+          g.lineWidth =
+            12 + 5.7 * sin((j * PI) / 34) - j * 0.075 + (pass ? 0 : 1.5);
           g.strokeStyle = pass
             ? j > 28
               ? milk
@@ -163,6 +164,21 @@ class Cat {
                 : fur
             : line;
           g.stroke();
+          if (pass && j % 3 === 1 && j < 30) {
+            const angle = Math.atan2(v[1] - p[1], v[0] - p[0]);
+            g.save();
+            g.translate(...v);
+            g.rotate(angle);
+            const r = g.lineWidth / 2;
+            for (const side of [-1, 1]) {
+              g.save();
+              g.scale(1, side);
+              path("M-3 " + (r - 1) + "q4 -1 8 3l-3 -5Z", j > 26 ? milk : fur);
+              path("M-3 " + (r - 3) + "l5 2", null, "#fff5db88", 0.8);
+              g.restore();
+            }
+            g.restore();
+          }
           p = v;
         }
       }
@@ -298,7 +314,21 @@ class Cat {
         groom * (6 + 2 * sin(t * 7)) +
         breath -
         4 * peek;
-    oval(front + 4, s - 4, 10, 13, milk);
+    g.save();
+    g.translate(front + 3, s - 4);
+    g.scale(1, 1 - 0.37 * sleep - 0.3 * stretch);
+    g.rotate(0.045 * breath);
+    path(
+      "M-12 -9 Q-14 0 -17 3 L-12 2 Q-12 7 -14 10 L-9 8 Q-8 14 -3 17 L-3 14 Q2 20 4 20 L5 15 Q10 16 13 8 L10 9 Q15 5 15 -2 L17 0 Q15 -9 10 -12Z",
+      grad(-10, 19, toe, milk, white),
+      "#b981594d",
+      0.7,
+    );
+    path(
+      "M-12 -1 Q-7 4 -8 9 L-5 6 Q-4 12 2 15 L1 10 Q7 13 11 4 Q6 7 7 1Z",
+      white,
+    );
+    g.restore();
     g.translate(hx, hy);
     g.rotate(
       0.035 * sin(t * 1.55) +
@@ -332,7 +362,7 @@ class Cat {
       g.restore();
     }
     const head = new Path2D(
-      "M-22 -3 C-20 -25 17 -26 22 -4 L24 3 22 3 24 7 20 7 Q17 18 3 19 Q-12 20 -19 10 L-24 8 -21 5 -25 3Z",
+      "M-23 -3 Q-21 -17 -7 -19 L-9 -22 Q-4 -22 -1 -19 Q2 -23 7 -22 L5 -19 Q20 -18 23 -4 Q24 0 27 1 L24 2 Q25 6 29 7 L24 8 Q24 11 26 13 L20 12 L21 15 Q12 20 3 20 Q-9 21 -20 15 L-19 12 L-26 14 Q-24 10 -24 9 L-29 7 Q-24 5 -24 2 L-27 1Z",
     );
     fill(head, grad(-18, 16, light, fur, light, milk), line, 1);
     g.save();
@@ -348,6 +378,8 @@ class Cat {
     for (let i of [-1, 1]) {
       g.save();
       g.scale(i, 1);
+      path("M14 6Q22 8 28 5L26 9 29 14 17 19 11 17Z", milk);
+      path("M17 7l5 2 M15 10l5 2", null, white, 1);
       path("M24 -4 Q19 0 15 0 Q19 2 25 -1 M25 3 L17 5 24 6Z", stripe);
       g.restore();
     }

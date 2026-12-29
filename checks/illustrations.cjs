@@ -52,7 +52,8 @@ const fs = require("node:fs");
         };
         if (k) prop(g, k, u, v, 1.28, 1.5);
         const offset =
-          { bed: 15, blanket: 18, cushion: 19, platform: 109 }[k] || 0;
+          { bed: 15, blanket: 18, cushion: 19, platform: 109, shelf: 73 }[k] ||
+          0;
         new Cat().draw(
           g,
           pose,
@@ -62,7 +63,7 @@ const fs = require("node:fs");
           1,
         );
         if (k) prop(g, k, u, v, 1.28, 1.5, true);
-        if (i >= 9)
+        if (i > 9)
           prop(g, Object.keys(encounters)[i - 9], u + 55, v - 149, 1.1, 1.5);
       });
       return C.toDataURL().split(",")[1];
