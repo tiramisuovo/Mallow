@@ -1,0 +1,25 @@
+{
+  "name": "mallow-cat",
+  "version": "1.0.0",
+  "main": "windows/main.js",
+  "scripts": {
+    "test": "node --test",
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "pet.mallow",
+    "productName": "Mallow",
+    "files": [
+      "windows/*.js",
+      "web/**"
+    ],
+    "extraResources": [
+      "windows/watch.ps1"
+    ]
+  }
+}
