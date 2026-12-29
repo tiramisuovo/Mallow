@@ -99,6 +99,18 @@
       background: #814531;
       color: white;
     }
+    #choices {
+      width: min(310px, 89vw);
+      max-height: 82vh;
+      padding: 18px;
+      box-shadow: 0 8px 40px #48230f30;
+    }
+    #choices::backdrop { background: #37231726; }
+    #choices > button { float: right; padding: 8px 12px; font-size: 14px; }
+    #choiceTitle { display: block; line-height: 36px; }
+    #choices div { display: grid; gap: 7px; margin-top: 14px; }
+    #choices div button { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+    #choices button[aria-pressed=true] { background: #814531; color: white; }
   </style>
   <canvas></canvas>
   <dialog>
@@ -179,4 +191,5 @@
 
   <script src="app.js"></script>
   <script src="weather.js"></script>
+  <script src="choices.js"></script>
 </html>

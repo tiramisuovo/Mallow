@@ -96,12 +96,6 @@ const assert = require("node:assert/strict");
         }
         await page.waitForSelector("dialog[open]", { timeout: 2000 });
       };
-      if (desktop) {
-        await page.evaluate(() =>
-          send("scene", { edge: { left: 50, right: 1400, top: 320 } }),
-        );
-        await page.waitForFunction(() => Math.abs(y - 320) < 1);
-      }
       await openMenu();
       if (desktop) {
         await page.evaluate(() =>
@@ -116,11 +110,13 @@ const assert = require("node:assert/strict");
         );
         assert.equal(await page.inputValue("#monitor"), "12");
         for (const id of [0, "all"]) {
-          await page.selectOption("#monitor", String(id));
+          await page.click("#monitor");
+          await page.click(`#choices [data-value="${id}"]`);
           assert.equal(await page.evaluate(() => window.chosen), id);
         }
       } else assert.equal(await page.isVisible("#monitor"), false);
-      await page.selectOption("#coat", { index: 2 });
+      await page.click("#coat");
+      await page.click("#choices div button:last-child");
       await page.click("#done");
       assert.equal(await page.evaluate(() => m.s.coat), 2);
       const [cx, cy] = await page.evaluate(() => [x, y - 30]);

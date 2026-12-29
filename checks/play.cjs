@@ -9,6 +9,7 @@ const fs = require("node:fs");
     for (const desktop of [false, true]) {
       const p = await browser.newPage({
         viewport: { width: 620, height: 420 },
+        hasTouch: !desktop,
       });
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message));
@@ -34,10 +35,19 @@ const fs = require("node:fs");
         await p.waitForSelector("dialog[open]", { timeout: 2000 });
       };
       await menu();
-      await p.selectOption("#pace", "1.4");
-      await p.selectOption("#activity", "0.5");
+      await p.click("#fps");
+      await p.click('#choices [data-value="60"]', { timeout: 2500 });
+      await p.click("#space");
+      await p.click('#choices [data-value="large"]', { timeout: 2500 });
+      if (desktop) await p.click("#pace");
+      else await p.tap("#pace");
+      await p.click('#choices [data-value="1.4"]', { timeout: 2500 });
+      if (desktop) await p.click("#activity");
+      else await p.tap("#activity");
+      await p.click('#choices [data-value="0.5"]', { timeout: 2500 });
       await p.click("summary:visible");
-      await p.selectOption("#piece", "shelf");
+      await p.click("#piece");
+      await p.click('#choices [data-value="shelf"]', { timeout: 2500 });
       await p.click("#place");
       await p.mouse.click(520, 275);
       assert.equal(await p.evaluate(() => world.item.kind), "shelf");

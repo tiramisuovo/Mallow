@@ -31,19 +31,52 @@ function contains(a, p) {
 function scene(d, origin, [state, l, t, r, b]) {
   const f = d.scaleFactor,
     a = d.workArea;
-  const left = (l - origin.x) / f + d.bounds.x - a.x,
-    right = (r - origin.x) / f + d.bounds.x - a.x,
-    top = (t - origin.y) / f + d.bounds.y - a.y;
   const hide =
     [2, 3, 4].includes(state) ||
     (l <= origin.x &&
       t <= origin.y &&
       r >= origin.x + d.bounds.width * f - 1 &&
       b >= origin.y + d.bounds.height * f - 1);
-  const edge =
-    right > 0 && left < a.width && right > left && top > 0 && top < a.height
-      ? { left: Math.max(0, left), right: Math.min(a.width, right), top }
-      : null;
-  return { hide, edge };
+  const x = Math.max(a.x, d.bounds.x + Math.ceil((l - origin.x) / f));
+  const y = Math.max(a.y, d.bounds.y + Math.ceil((t - origin.y) / f));
+  const right = Math.min(
+    a.x + a.width,
+    d.bounds.x + Math.floor((r - origin.x) / f),
+  );
+  const bottom = Math.min(
+    a.y + a.height,
+    d.bounds.y + Math.floor((b - origin.y) / f),
+  );
+  const width = right - x,
+    height = bottom - y;
+  return {
+    hide,
+    area: width >= 360 && height >= 280 ? { x, y, width, height } : null,
+  };
 }
-module.exports = { resolve, contains, scene };
+
+// A foreground change is a candidate for the next stay, never a command
+// to move. Keep tracking the same HWND even when another app has focus.
+class Home {
+  id = 0;
+  until = 0;
+  update(now, current, tracked, walking) {
+    if (this.id && tracked.id !== this.id) return;
+    if (this.id && !tracked.area) {
+      this.id = 0;
+      this.until = Math.max(this.until, now + 5 * 60000);
+    }
+    if (
+      now >= this.until &&
+      current.area &&
+      current.id &&
+      (!this.id || walking)
+    ) {
+      this.id = current.id;
+      this.until = now + (30 + Math.random() * 30) * 60000;
+      return current.area;
+    }
+    return this.id ? tracked.area : null;
+  }
+}
+module.exports = { resolve, contains, scene, Home };

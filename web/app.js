@@ -31,7 +31,6 @@ let world = new World(),
   x,
   y,
   floor,
-  edge = null,
   cursor = null,
   toy = null,
   down = null,
@@ -271,7 +270,6 @@ function frame(now) {
   const dt = Math.min(0.1, elapsed / 1000),
     date = new Date();
   env = cycle(date.getHours() + date.getMinutes() / 60);
-  if (desk && edge) env.objects.push(unit((edge.left + edge.right) / 2));
   if (cursor != null && settings.follow) env.cursor = unit(cursor);
   {
     for (const rect of oldProps) c.clearRect(...rect);
@@ -317,27 +315,6 @@ function frame(now) {
   if (solid?.f.kind === "shelf") {
     solid.top = solid.rim = solid.f.height = clamp(solid.rim, 73, ceiling - 40);
   }
-  let edgeHeight = 0;
-  if (
-    desk &&
-    edge &&
-    !held &&
-    edge.top > 118 * z &&
-    edge.top < floor &&
-    px(m.s.x) > edge.left + 30 * z &&
-    px(m.s.x) < edge.right - 30 * z
-  ) {
-    const high = (floor - edge.top) / z;
-    if (
-      !solid ||
-      (!m.visit &&
-        !motion.support &&
-        !motion.flight &&
-        high > solid.rim + 12 &&
-        Math.abs(old - solid.center) > solid.gap)
-    )
-      edgeHeight = high;
-  }
   const dest = motion.move(
     dt,
     old,
@@ -346,7 +323,7 @@ function frame(now) {
     solid,
     ceiling,
     m.goal * env.span,
-    edgeHeight,
+    0,
     held ? { x: unit(held.x) * env.span, h: (floor - held.y) / z } : null,
   );
   m.s.x = clamp(dest / env.span);
@@ -754,14 +731,11 @@ if (desk) {
         ),
       );
       monitor.value = String(data.id);
-      edge = cursor = null;
+      cursor = null;
       resize();
       reportPanel();
     }
     if (event === "pointer") cursor = data;
-    if (event === "scene") {
-      edge = data.edge;
-    }
     if (event === "settings") openSettings();
     if ((event === "toy" || event === "bug") && settings.visible) select(event);
     if (event === "visible") {

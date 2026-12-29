@@ -33,6 +33,8 @@ function command(name) {
 }
 app.whenReady().then(() => {
   const file = path.join(app.getPath("userData"), "monitor.json");
+  let home = new monitors.Home(),
+    habitat;
   let preferred,
     active,
     lastX,
@@ -54,8 +56,13 @@ app.whenReady().then(() => {
       host,
     );
     if (preferred === undefined && displays.length > 1) saveChoice(choice.id);
+    if (active?.id !== choice.active.id) {
+      home = new monitors.Home();
+      lastScene = null;
+    }
     active = choice.active;
-    nextMove = Date.now() + 60000;
+    habitat = active.workArea;
+    nextMove = Date.now() + (30 + Math.random() * 30) * 60000;
     if (!win || win.isDestroyed()) return;
     box = null;
     lastX = undefined;
@@ -73,7 +80,7 @@ app.whenReady().then(() => {
     }
   }
   refresh();
-  const area = () => active.workArea;
+  const area = () => habitat;
   win = new BrowserWindow({
     ...area(),
     show: false,
@@ -158,7 +165,7 @@ app.whenReady().then(() => {
         refresh(displays[(i + 1) % displays.length].id);
         return;
       }
-      nextMove = Date.now() + 60000;
+      nextMove = Date.now() + (30 + Math.random() * 30) * 60000;
     }
     const inside = monitors.contains(a, p);
     const pointer = inside ? x : null;
@@ -200,25 +207,47 @@ app.whenReady().then(() => {
   );
   watch.on("error", (error) => console.warn(error));
   watch.stderr.on("data", (d) => console.warn(String(d)));
+  watch.stdin.on("error", (error) => console.warn(error));
   readline.createInterface({ input: watch.stdout }).on("line", (line) => {
-    const [state, l, t, r, b] = line.split(",").map(Number);
-    if (!Number.isFinite(b) || win.isDestroyed()) return;
-    lastScene = [state, l, t, r, b];
-    updateScene(lastScene);
+    const values = line.split(",").map(Number);
+    if (win.isDestroyed()) return;
+    if (values.length === 11 && values.every(Number.isFinite)) {
+      lastScene = values;
+      updateScene(values);
+    }
+    if (watch.stdin.writable) watch.stdin.write(home.id + "\n");
   });
   function updateScene(values) {
     const origin = screen.dipToScreenPoint({
       x: active.bounds.x,
       y: active.bounds.y,
     });
-    const { hide, edge } = monitors.scene(active, origin, values);
+    const current = monitors.scene(active, origin, values);
+    const hide = current.hide;
+    const tracked = monitors.scene(active, origin, [0, ...values.slice(7)]);
+    if (!hide && !panel && !box?.lock) {
+      const next = home.update(
+        Date.now(),
+        { id: values[5], area: current.area },
+        { id: values[6], area: tracked.area },
+        box?.walking,
+      );
+      if (next !== undefined) {
+        const bounds = next ?? active.workArea;
+        if (Object.keys(bounds).some((k) => bounds[k] !== habitat[k])) {
+          habitat = bounds;
+          box = null;
+          mouse(false);
+          win.setBounds(bounds);
+        }
+      }
+    }
     if (hide !== hidden) {
       hidden = hide;
       send("pause", hide);
       if (hide) win.hide();
       else win.showInactive();
     }
-    send("scene", { edge });
   }
 });
 app.on("before-quit", () => watch?.kill());

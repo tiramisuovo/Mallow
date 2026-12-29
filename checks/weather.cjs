@@ -72,7 +72,8 @@ const { chromium } = require("playwright"),
       ]);
       await page.fill("#town", "Berlin");
       await page.click("#searchTown");
-      await page.selectOption("#cities", "0", { timeout: 2500 });
+      await page.click("#cities");
+      await page.click('#choices [data-value="0"]', { timeout: 2500 });
       await page.waitForFunction(
         () => weather?.label.includes("Berlin") && weather.time,
       );
