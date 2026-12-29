@@ -447,6 +447,7 @@ function frame(now) {
         x: px(world.event.x),
         y: eventY(world.event),
       },
+      walking: m.a === "walk" && !m.air && !m.visit && !world.event && !toy,
       lock: !!down || panel.open || !!mode,
     });
 }
@@ -649,8 +650,8 @@ function openSettings() {
       if (k === "sound") noise();
     };
   }
-  desk?.panel(true);
   panel.showModal();
+  reportPanel();
 }
 $("#coat").onchange = (e) => {
   m.s.coat = e.target.selectedIndex;
@@ -661,8 +662,40 @@ canvas.oncontextmenu = (e) => e.preventDefault();
 $("#done").onclick = () => panel.close();
 $("#follow").parentElement.hidden = !desk;
 if (!desk) $("#follow").parentElement.style.display = "none";
+function reportPanel() {
+  if (desk && panel.open) {
+    const { x, y, width, height } = panel.getBoundingClientRect();
+    desk.panel({ x, y, width, height });
+  }
+}
 if (desk) {
+  new ResizeObserver(reportPanel).observe(panel);
+  window.addEventListener("resize", reportPanel);
+  $("#town").onpointerenter = () => desk.typing?.(true);
+  $("#town").onpointerleave = () => {
+    if (document.activeElement !== $("#town")) desk.typing?.(false);
+  };
+  $("#town").onblur = () => desk.typing?.(false);
+  const monitor = $("#monitor");
+  monitor.onchange = () =>
+    desk.monitor(monitor.value === "all" ? "all" : Number(monitor.value));
   desk.on((event, data) => {
+    if (event === "monitors") {
+      $("#monitorRow").style.display = "flex";
+      monitor.replaceChildren(
+        ...data.options.map(
+          ({ label, id }, i) =>
+            new Option(
+              typeof id === "number" ? i + 1 + " · " + label : label,
+              id,
+            ),
+        ),
+      );
+      monitor.value = String(data.id);
+      edge = cursor = null;
+      resize();
+      reportPanel();
+    }
     if (event === "pointer") cursor = data;
     if (event === "scene") {
       edge = data.edge;

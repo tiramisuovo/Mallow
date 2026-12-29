@@ -12,6 +12,7 @@ jobs:
       - run: node mind.test.js
       - run: node world.test.js
       - run: node physics.test.js
+      - run: node monitors.test.js
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with:
@@ -25,8 +26,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - run: bash checks/widget.sh
       - run: bash android/build.sh
       - uses: actions/upload-artifact@v4

@@ -16,6 +16,7 @@ const assert = require("node:assert/strict");
       if (desktop)
         await page.addInitScript(() => {
           window.desktop = {
+            monitor: (id) => (window.chosen = id),
             bounds: (b) => (window.box = b),
             on: (cb) => (window.send = cb),
             panel: () => {},
@@ -102,6 +103,23 @@ const assert = require("node:assert/strict");
         await page.waitForFunction(() => Math.abs(y - 320) < 1);
       }
       await openMenu();
+      if (desktop) {
+        await page.evaluate(() =>
+          send("monitors", {
+            id: 12,
+            options: [
+              { id: 12, label: "Left" },
+              { id: 0, label: "Main" },
+              { id: "all", label: "All monitors" },
+            ],
+          }),
+        );
+        assert.equal(await page.inputValue("#monitor"), "12");
+        for (const id of [0, "all"]) {
+          await page.selectOption("#monitor", String(id));
+          assert.equal(await page.evaluate(() => window.chosen), id);
+        }
+      } else assert.equal(await page.isVisible("#monitor"), false);
       await page.selectOption("#coat", { index: 2 });
       await page.click("#done");
       assert.equal(await page.evaluate(() => m.s.coat), 2);

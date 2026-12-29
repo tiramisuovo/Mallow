@@ -7,6 +7,8 @@ const {
   nativeImage,
   ipcMain,
 } = require("electron");
+const monitors = require("./monitors");
+const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const readline = require("node:readline");
@@ -30,10 +32,52 @@ function command(name) {
   send(name);
 }
 app.whenReady().then(() => {
-  const area = () => screen.getPrimaryDisplay().workArea;
+  const file = path.join(app.getPath("userData"), "monitor.json");
+  let preferred,
+    active,
+    lastX,
+    nextMove = 0,
+    lastScene;
+  try {
+    const id = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (Number.isInteger(id) || id === "all") preferred = id;
+  } catch (error) {
+    if (error.code !== "ENOENT") console.warn(error);
+  }
+  function refresh(host = active?.id) {
+    const displays = screen.getAllDisplays();
+    if (!displays.length) return;
+    const choice = monitors.resolve(
+      displays,
+      screen.getPrimaryDisplay(),
+      preferred,
+      host,
+    );
+    if (preferred === undefined && displays.length > 1) saveChoice(choice.id);
+    active = choice.active;
+    nextMove = Date.now() + 60000;
+    if (!win || win.isDestroyed()) return;
+    box = null;
+    lastX = undefined;
+    mouse(false);
+    win.setBounds(active.workArea);
+    send("monitors", { id: choice.id, options: choice.options });
+    if (lastScene) updateScene(lastScene);
+  }
+  function saveChoice(id) {
+    preferred = id;
+    try {
+      fs.writeFileSync(file, JSON.stringify(id));
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+  refresh();
+  const area = () => active.workArea;
   win = new BrowserWindow({
     ...area(),
     show: false,
+    focusable: false,
     transparent: true,
     backgroundColor: "#00000000",
     frame: false,
@@ -56,7 +100,24 @@ app.whenReady().then(() => {
     if (!hidden) win.showInactive();
   });
   win.loadFile(path.join(__dirname, "../web/index.html"));
-  screen.on("display-metrics-changed", () => win.setBounds(area()));
+  win.webContents.on("did-finish-load", () => refresh());
+  for (const event of [
+    "display-added",
+    "display-removed",
+    "display-metrics-changed",
+  ])
+    screen.on(event, () => refresh());
+  ipcMain.on("monitor", (event, id) => {
+    if (event.sender !== win.webContents) return;
+    if (id !== "all" && !screen.getAllDisplays().some((d) => d.id === id))
+      return;
+    saveChoice(id);
+    refresh();
+  });
+  // Only a deliberate click in the weather text field needs keyboard input.
+  ipcMain.on("typing", (_, enabled) => {
+    win.setFocusable(!!panel && enabled === true);
+  });
   tray = new Tray(
     nativeImage
       .createFromPath(path.join(__dirname, "../web/icon.png"))
@@ -77,32 +138,51 @@ app.whenReady().then(() => {
     ]),
   );
   ipcMain.on("box", (_, b) => (box = b));
-  let lastX;
+
   setInterval(() => {
     if (hidden || win.isDestroyed()) return;
     const p = screen.getCursorScreenPoint(),
       a = area(),
       x = p.x - a.x,
       y = p.y - a.y;
-    if (lastX !== x) {
-      send("pointer", x);
-      lastX = x;
+    if (
+      preferred === "all" &&
+      !panel &&
+      box?.walking &&
+      !box.lock &&
+      Date.now() >= nextMove
+    ) {
+      const displays = screen.getAllDisplays();
+      if (displays.length > 1) {
+        const i = displays.findIndex((d) => d.id === active.id);
+        refresh(displays[(i + 1) % displays.length].id);
+        return;
+      }
+      nextMove = Date.now() + 60000;
+    }
+    const inside = monitors.contains(a, p);
+    const pointer = inside ? x : null;
+    if (lastX !== pointer) {
+      send("pointer", pointer);
+      lastX = pointer;
     }
     mouse(
-      panel ||
-        (!!box &&
-          (box.lock ||
-            (box.item &&
-              Math.abs(x - box.item.x) < 65 * box.z &&
-              Math.abs(y - box.item.y) < 58 * box.z) ||
-            (box.event &&
-              Math.hypot(x - box.event.x, y - box.event.y) < 26 * box.z) ||
-            (Math.abs(x - box.x) < 64 * box.z &&
-              Math.abs(y - box.y + 40 * box.z) < 49 * box.z))),
+      panel
+        ? monitors.contains(panel, { x, y })
+        : !!box &&
+            (box.lock ||
+              (box.item &&
+                Math.abs(x - box.item.x) < 65 * box.z &&
+                Math.abs(y - box.item.y) < 58 * box.z) ||
+              (box.event &&
+                Math.hypot(x - box.event.x, y - box.event.y) < 26 * box.z) ||
+              (Math.abs(x - box.x) < 64 * box.z &&
+                Math.abs(y - box.y + 40 * box.z) < 49 * box.z)),
     );
   }, 40);
   ipcMain.on("panel", (_, open) => {
     panel = open;
+    if (!panel) win.setFocusable(false);
   });
   const script = app.isPackaged
     ? path.join(process.resourcesPath, "windows/watch.ps1")
@@ -123,28 +203,23 @@ app.whenReady().then(() => {
   readline.createInterface({ input: watch.stdout }).on("line", (line) => {
     const [state, l, t, r, b] = line.split(",").map(Number);
     if (!Number.isFinite(b) || win.isDestroyed()) return;
-    const { bounds, scaleFactor: f } = screen.getPrimaryDisplay(),
-      a = area();
-    const hide =
-      [2, 3, 4].includes(state) ||
-      (l <= 0 &&
-        t <= 0 &&
-        r >= bounds.width * f - 1 &&
-        b >= bounds.height * f - 1);
+    lastScene = [state, l, t, r, b];
+    updateScene(lastScene);
+  });
+  function updateScene(values) {
+    const origin = screen.dipToScreenPoint({
+      x: active.bounds.x,
+      y: active.bounds.y,
+    });
+    const { hide, edge } = monitors.scene(active, origin, values);
     if (hide !== hidden) {
       hidden = hide;
       send("pause", hide);
       if (hide) win.hide();
       else win.showInactive();
     }
-    if (r > l || !win.isFocused())
-      send("scene", {
-        edge:
-          r > l
-            ? { left: l / f - a.x, top: t / f - a.y, right: r / f - a.x }
-            : null,
-      });
-  });
+    send("scene", { edge });
+  }
 });
 app.on("before-quit", () => watch?.kill());
 app.on("window-all-closed", () => app.quit());
