@@ -30,6 +30,20 @@ public class RouteTest {
                 }
             }
         }
+        Set<String> furniture=new HashSet<>();
+        for(int i=0;i<1000;i++){
+            int w=145+i%600,h=145+(i*73)%640;
+            for(String mode:new String[]{"compact","large","auto"}){
+                Route route=new Route(i,12,.44,.65,"sit",w,h,55+i%91,mode,"","curl");
+                if(route.width>w||route.height>h||mode.equals("compact")&&!route.item.isEmpty())
+                    throw new AssertionError("resize");
+                if(!route.item.isEmpty())furniture.add(route.item);
+                for(Route.Frame f:route.frames)
+                    if(f.x<0||f.x>1||f.y<0||f.y>1)throw new AssertionError("bounds");
+            }
+        }
+        if(!furniture.containsAll(Route.props))throw new AssertionError("missing prop");
+        System.out.println("3000 widget resizes and modes");
         System.out.println("1000 bounded routes, "+seen.size()*3+" transparent sprite variants");
     }
 }

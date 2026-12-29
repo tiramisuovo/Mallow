@@ -7,6 +7,7 @@ const device = (localStorage.device ||= id()),
   cat = new Cat(),
   panel = $("dialog");
 const settings = {
+  space: "auto",
   size: 100,
   fps: 30,
   visible: true,
@@ -15,7 +16,9 @@ const settings = {
   ...JSON.parse(localStorage.options || "{}"),
 };
 let m = new Mind(JSON.parse(localStorage.cat || "null") || fresh(), device);
-let previousToy,
+let world = new World(),
+  oldProps = [],
+  previousToy,
   W,
   H,
   z,
@@ -62,12 +65,67 @@ function resize() {
   floor = H - 8 * z;
   y = clamp(y ?? floor, 100 * z, floor);
   jump = null;
+  world.resize(W, H, z, settings.space);
+  if (!world.large && m.visit) {
+    m.visit = null;
+    m.queue = [];
+    m.enter("sit", 3);
+  }
 }
 const px = (u) => 78 * z + u * (W - 156 * z),
   unit = (v) => clamp((v - 78 * z) / (W - 156 * z));
 let landing = desk ? 1 : 0.81,
   jump = null,
   pressTimer;
+function ground(level) {
+  return 115 * z + level * (floor - 115 * z);
+}
+function base(f) {
+  return f.kind === "platform"
+    ? Math.max(ground(f.level), Math.min(floor, 219 * z))
+    : ground(f.level);
+}
+function drawThings(layer) {
+  const f = world.item,
+    e = world.event;
+  if (f) {
+    const u = px(f.x),
+      v = base(f);
+    if (!layer) oldProps.push([u - 83 * z, v - 125 * z, 166 * z, 150 * z]);
+    prop(
+      c,
+      f.kind,
+      u,
+      v,
+      z,
+      m.t,
+      layer,
+      clamp(Math.min(m.t - f.born, f.end - m.t) * 1.6),
+    );
+  }
+  if (e && layer) {
+    const u = px(e.x),
+      v = ground(e.level) - 15 * z;
+    oldProps.push([
+      u - 66 * z - 18,
+      v - 65 * z - 18,
+      132 * z + 36,
+      130 * z + 36,
+    ]);
+    const hit = e.hit ? clamp((m.t - e.hit) * 4) : 0;
+    prop(
+      c,
+      e.kind,
+      u + hit * 14 * z,
+      v - 18 * z * Math.sin(hit * Math.PI),
+      z,
+      m.t,
+      false,
+      e.alpha,
+      e.angle + (hit * Math.PI) / 2,
+    );
+  }
+}
 function frame(now) {
   if (paused || document.hidden) return;
   const elapsed = now - last;
@@ -84,6 +142,8 @@ function frame(now) {
   if (desk && edge) env.objects.push(unit((edge.left + edge.right) / 2));
   if (cursor != null && settings.follow) env.cursor = unit(cursor);
   {
+    for (const rect of oldProps) c.clearRect(...rect);
+    oldProps = [];
     // Clear just the previous sprite and prop bounds on large desktops.
     if (x != null) c.clearRect(x - 135 * z, y - 165 * z, 270 * z, 260 * z);
     if (previousToy)
@@ -94,12 +154,19 @@ function frame(now) {
     desk?.bounds(null);
     return;
   }
+  env.world = world;
   env.span = (W - 156 * z) / z;
   const previous = m.a;
   m.step(dt, env);
-  if (previous !== m.a && ["walk", "run", "zoom"].includes(m.a))
+  if (
+    !m.tracking &&
+    !m.visit &&
+    previous !== m.a &&
+    ["walk", "run", "zoom"].includes(m.a)
+  )
     landing = desk && Math.random() < 0.55 ? 1 : 0.06 + Math.random() * 0.92;
   x = px(m.s.x);
+  if (m.visit || m.tracking || toy) jump = null;
   if (held) {
     jump = null;
     x = held.x;
@@ -117,7 +184,41 @@ function frame(now) {
     )
       target = edge.top;
 
-    if (!jump && Math.abs(target - y) > 24 * z) {
+    if (m.visit) {
+      const f = m.visit,
+        at = m.a !== "walk";
+      const up = at
+        ? {
+            cushion: 19,
+            bed: 15,
+            blanket: 18,
+            platform:
+              m.a === "sniff"
+                ? 0
+                : m.a === "climb"
+                  ? 109 * clamp(m.age * 1.4)
+                  : 109,
+          }[f.kind] || 0
+        : 0;
+      target = base(f) - up * z;
+      if (m.a === "hide") target += 8 * z;
+      if (m.a === "peek") target -= 2 * z;
+      if (at && !["post", "plant"].includes(f.kind))
+        m.s.x += (f.x - m.s.x) * (1 - Math.exp(-dt * 8));
+    } else if (
+      m.tracking &&
+      ["run", "walk", "pounce", "swat", "stalk", "sniff"].includes(m.a)
+    ) {
+      target = ground(m.tracking.level);
+    } else if (toy && ["play", "pounce", "swat"].includes(m.a))
+      target = clamp(toy.y + 30 * z, 115 * z, floor);
+    if (
+      !m.visit &&
+      !m.tracking &&
+      !toy &&
+      !jump &&
+      Math.abs(target - y) > 24 * z
+    ) {
       jump = {
         from: y,
         to: target,
@@ -136,48 +237,30 @@ function frame(now) {
       m.air = Math.sin(Math.PI * u);
       if (u === 1) jump = null;
     } else {
-      m.air = 0;
+      m.air = m.a === "climb" ? Math.sin(Math.PI * clamp(m.age)) : 0;
       y += (target - y) * (1 - Math.exp(-dt * 8));
     }
   }
+  drawThings(false);
   if (toy && m.t > toy.until) toy = null;
   if (toy || m.bug != null) {
     let u = toy?.x ?? px(m.bug),
       v = toy?.y ?? y - 50 - 14 * Math.sin(m.t * 6);
     previousToy = { x: u, y: v };
-    c.save();
-    c.translate(u, v);
-    if (toy?.type === "toy") {
-      c.fillStyle = "#548c81";
-      c.beginPath();
-      c.arc(0, 0, 14, 0, 7);
-      c.fill();
-      c.strokeStyle = "#bde0c2";
-      c.lineWidth = 2;
-      c.beginPath();
-      for (let i = -1; i <= 1; i++) c.ellipse(0, 0, 6, 13, i, 0, 7);
-      c.stroke();
-    } else {
-      c.fillStyle = "#fff5bb";
-      c.shadowColor = "#ffbd48";
-      c.shadowBlur = 7;
-      for (let i of [-1, 1]) {
-        c.beginPath();
-        c.ellipse(
-          i * 4,
-          0,
-          2 + 2 * Math.abs(Math.sin(m.t * 24)),
-          7,
-          i * 0.6,
-          0,
-          7,
-        );
-        c.fill();
-      }
-    }
-    c.restore();
+    prop(
+      c,
+      toy?.type === "toy" ? "yarn" : "butterfly",
+      u,
+      v,
+      1,
+      m.t,
+      false,
+      1,
+      toy?.type === "toy" ? m.t * 2 : 0,
+    );
   }
   cat.draw(c, m, x, y, z, dt);
+  drawThings(true);
   if (m.a === "sleep" || (["blink", "roll"].includes(m.a) && m.age < 1.7)) {
     const night = m.a === "sleep",
       phase = night ? (m.age % 3) / 3 : m.age / 1.7;
@@ -194,7 +277,18 @@ function frame(now) {
     );
     c.restore();
   }
-  if (desk) desk.bounds({ x, y, z, lock: !!down || panel.open || !!mode });
+  if (desk)
+    desk.bounds({
+      x,
+      y,
+      z,
+      item: world.item && { x: px(world.item.x), y: base(world.item) - 35 * z },
+      event: world.event && {
+        x: px(world.event.x),
+        y: ground(world.event.level) - 15 * z,
+      },
+      lock: !!down || panel.open || !!mode,
+    });
 }
 function loop(now) {
   frame(now);
@@ -226,7 +320,7 @@ function select(k) {
 }
 function toss(e) {
   toy = { x: e.clientX, y: e.clientY, type: mode, until: m.t + 5 };
-  m.touch("play", unit(e.clientX));
+  m.touch("play", unit(e.clientX), mode === "toy" ? "yarn" : "butterfly");
 }
 canvas.onpointerdown = (e) => {
   if (down || e.button !== 0) return;
@@ -262,7 +356,10 @@ canvas.onpointermove = (e) => {
     toy.y = e.clientY;
     toy.until = m.t + 5;
     m.goal = unit(e.clientX);
-    if (m.a !== "play" && m.s.anger < 0.7) m.enter("play", 3, m.goal);
+    if (m.a !== "play" && m.s.anger < 0.7) {
+      m.queue = [];
+      m.enter("play", 3, m.goal);
+    }
     return;
   }
   if (!down.hit) return;
@@ -287,7 +384,17 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
     m.touch("drop", unit(held.x));
   } else if (mode) {
     select(mode);
-  } else if (!down.pet) m.touch("tap", unit(e.clientX));
+  } else if (!down.pet) {
+    const hit = (o, r, dy) =>
+      o &&
+      Math.abs(px(o.x) - e.clientX) < r * z &&
+      Math.abs(base(o) - dy * z - e.clientY) < r * z;
+    if (!down.hit && m.a !== "sleep" && hit(world.event, 29, 15))
+      world.react(m, world.event, true);
+    else if (!down.hit && m.a !== "sleep" && hit(world.item, 64, 40))
+      world.visit(m, env);
+    else m.touch("tap", unit(e.clientX));
+  }
   held = down = null;
   save();
 };
@@ -303,7 +410,8 @@ function openSettings() {
       prop = el.type === "checkbox" ? "checked" : "value";
     el[prop] = settings[k];
     el.onchange = () => {
-      settings[k] = prop === "checked" ? el.checked : +el.value;
+      settings[k] =
+        prop === "checked" ? el.checked : k === "space" ? el.value : +el.value;
       resize();
       save();
       if (k === "visible" && !settings.visible && mode) select(mode);
@@ -359,6 +467,8 @@ window.importCat = (raw) => {
         return;
     } else other = merge(m.data, other);
     m = new Mind(other, device);
+    world = new World();
+    resize();
     save();
     $("#coat").selectedIndex = m.s.coat;
     $("#status").textContent = "Cat synced";
@@ -405,6 +515,9 @@ window.widgetState = () => {
     m.a,
     settings.fps,
     m.data.traits[2],
+    settings.space,
+    world.item?.kind || "",
+    m.nap,
   ];
 };
 if (mobile && mobile.called && mobile.called()) m.touch("tap", m.s.x);

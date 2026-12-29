@@ -27,6 +27,11 @@ const assert = require("node:assert/strict");
         );
       await page.goto("http://127.0.0.1:8061/");
       await page.waitForFunction(() => Number.isFinite(x));
+      await page.evaluate(() => {
+        settings.space = "compact";
+        resize();
+      });
+
       await page.waitForTimeout(750);
       const stats = await page.evaluate(() => {
         const { data } = c.getImageData(0, 0, W, H);
@@ -123,6 +128,42 @@ const assert = require("node:assert/strict");
       assert.ok(["avoid", "swat"].includes(await page.evaluate(() => m.a)));
       await page.reload();
       assert.equal(await page.evaluate(() => m.s.coat), 2);
+      await page.waitForFunction(() => env?.span > 0);
+      const timing = await page.evaluate(() => {
+        if (world.item) throw Error("Compact mode kept furniture");
+        settings.space = "large";
+        resize();
+        if (!world.large) throw Error("Large mode");
+        const start = performance.now();
+        let count = 0;
+        for (const k of Object.keys(furnishings)) {
+          world.place(m, k);
+          world.visit(m, env);
+          for (let i = 0; i < 12; i++) {
+            frame(last + 60);
+            count++;
+          }
+        }
+        for (const k of Object.keys(encounters)) {
+          world.spawn(m, k);
+          for (let i = 0; i < 9; i++) {
+            frame(last + 65);
+            count++;
+          }
+        }
+        c.getImageData(0, 0, 1, 1);
+        const ms = (performance.now() - start) / count;
+        settings.visible = false;
+        frame(last + 800);
+        const data = c.getImageData(0, 0, W, H).data;
+        let left = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i]) left++;
+        return { count, ms, left };
+      });
+      console.log(desktop ? "desktop" : "mobile", timing);
+      assert.equal(timing.left, 0);
+      await page.setViewportSize({ width: 220, height: 210 });
+      await page.waitForFunction(() => !world.large, null, { timeout: 2000 });
       await page.close();
     }
     assert.deepEqual(errors, []);

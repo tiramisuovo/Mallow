@@ -1,0 +1,7 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="match_parent">
+ <ImageView android:id="@+id/behind" android:layout_width="match_parent" android:layout_height="match_parent"/>
+ <ImageView android:id="@+id/scene" android:layout_width="match_parent" android:layout_height="match_parent"/>
+ <ImageView android:id="@+id/rim" android:layout_width="match_parent" android:layout_height="match_parent"/>
+ <ImageView android:id="@+id/visitor" android:layout_width="match_parent" android:layout_height="match_parent"/>
+</FrameLayout>

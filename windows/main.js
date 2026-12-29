@@ -92,6 +92,11 @@ app.whenReady().then(() => {
       panel ||
         (!!box &&
           (box.lock ||
+            (box.item &&
+              Math.abs(x - box.item.x) < 65 * box.z &&
+              Math.abs(y - box.item.y) < 58 * box.z) ||
+            (box.event &&
+              Math.hypot(x - box.event.x, y - box.event.y) < 26 * box.z) ||
             (Math.abs(x - box.x) < 64 * box.z &&
               Math.abs(y - box.y + 40 * box.z) < 49 * box.z))),
     );

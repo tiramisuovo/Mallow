@@ -1,264 +1,420 @@
-// Local coordinates: paws on y=0, nose to the right.
+// All poses use the same landmarks. Local y=0 is the contact plane.
 class Cat {
   constructor() {
     this.pose = {};
     this.phase = 0;
-    this.next = 1;
-    this.ear = 2;
+    this.next = 2;
+    this.ear = 1;
   }
-  draw(ctx, m, x, y, z, dt) {
-    const a = m.a,
+  draw(g, m, x, y, z, dt) {
+    const { sin, cos, PI } = Math,
       t = m.t,
-      s = m.s,
-      sin = Math.sin,
-      cos = Math.cos;
-    const mix = (name, target, rate = 6) =>
-      (this.pose[name] =
-        (this.pose[name] || 0) +
-        (Number(target) - (this.pose[name] || 0)) * (1 - Math.exp(-dt * rate)));
-    const sleep = mix("sleep", a === "sleep"),
-      sit = mix("sit", ["sit", "yawn", "groom", "blink", "swat"].includes(a)),
-      stretch = mix("stretch", a === "stretch"),
-      roll = mix("roll", a === "roll"),
-      held = mix("held", a === "held");
-    const groom = mix("groom", a === "groom"),
-      sniff = mix("sniff", a === "sniff" || a === "hunt"),
-      happy = mix("happy", a === "blink" || a === "roll");
-    const move = mix("move", clamp(Math.abs(m.stride ?? m.speed) * 7), 12),
-      run = mix("run", clamp(Math.abs(m.stride ?? m.speed) * 2 - 0.5));
-    const angry = mix("angry", s.anger > 0.65),
-      breath = sin(t * 2.3 + 0.5 * sin(t * 0.8));
-    this.phase += dt * (5 + 17 * Math.abs(m.stride ?? m.speed));
+      a = m.a,
+      pose = this.pose;
+    const mix = (key, v, rate = 7) =>
+      (pose[key] =
+        (pose[key] || 0) +
+        (+v - (pose[key] || 0)) * (1 - Math.exp(-dt * rate)));
+    const act = (k) => mix(k, a === k);
+    const sleep = mix("sleep", a === "sleep" || a === "hide"),
+      sit = mix(
+        "sit",
+        [
+          "sit",
+          "groom",
+          "watch",
+          "yawn",
+          "blink",
+          "swat",
+          "peek",
+          "scratch",
+        ].includes(a),
+      ),
+      stretch = act("stretch"),
+      held = act("held"),
+      sniff = act("sniff"),
+      groom = act("groom"),
+      happy = act("blink"),
+      angry = mix("wary", m.s.anger > 0.66 || a === "startle"),
+      yawn = act("yawn"),
+      scratch = act("scratch"),
+      knead = act("knead"),
+      tilt = act("watch"),
+      swat = act("swat"),
+      pounce = act("pounce"),
+      stalk = act("stalk"),
+      chase = act("tail"),
+      peek = act("peek");
+    const curl = mix("curl", a === "sleep" && m.nap === "curl"),
+      side = mix("side", a === "sleep" && m.nap === "side"),
+      back = mix("back", a === "roll" || (a === "sleep" && m.nap === "back"));
+    const velocity = Math.abs(m.stride ?? m.speed),
+      move = mix("move", clamp(velocity * 7) + chase * 0.65),
+      run = mix("run", clamp(velocity * 2 - 0.55));
+    this.phase += dt * (5 + velocity * 18 + chase * 6);
     const q = this.phase,
-      bob = move * (2 + run * 3) * cos(q * 2);
+      breath = sin(t * 2.2 + 0.36 * sin(t * 0.86)),
+      bob = move * (1.2 + run * 2) * cos(q * 2);
     if (t > this.next) {
       this.closed = t;
-      this.next = t + 2 + Math.random() * 6;
+      this.next = t + 2 + Math.random() * 7;
     }
     if (t > this.ear) {
       this.flick = t;
-      this.ear = t + 1 + Math.random() * 9;
+      this.ear = t + 1.2 + Math.random() * 9;
     }
-    const [fur, dark, cream, inside] = [
-      ["#df894c", "#aa5432", "#fff0d5", "#faaf91"],
-      ["#73798a", "#414457", "#fff4e7", "#eb9d97"],
-      ["#493e48", "#302937", "#f3dcc9", "#bc817a"],
-    ][s.coat];
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(z * m.face, z);
-    function oval(x, y, w, h, color, r = 0) {
-      ctx.beginPath();
-      ctx.ellipse(x, y, w, h, r, 0, 7);
-      ctx.fillStyle = color;
-      ctx.fill();
-    }
-    function path(d, color, width) {
-      let p = new Path2D(d);
-      if (width) {
-        ctx.lineCap = ctx.lineJoin = "round";
-        ctx.lineWidth = width;
-        ctx.strokeStyle = color;
-        ctx.stroke(p);
-      } else {
-        ctx.fillStyle = color;
-        ctx.fill(p);
+    const [light, fur, shade, stripe, line] = [
+        ["#ffd49c", "#f5ab64", "#d98248", "#cd7036", "#955338"],
+        ["#c4ccda", "#939bae", "#68778d", "#535f76", "#494357"],
+        ["#93766d", "#674f50", "#443540", "#3c2d38", "#392637"],
+      ][m.s.coat],
+      milk = "#fff5df",
+      white = "#fffaf0",
+      toe = "#edd2b9",
+      ink = "#482f2c";
+    function fill(p, f, b, w = 0.85) {
+      if (f) {
+        g.fillStyle = f;
+        g.fill(p);
+      }
+      if (b) {
+        g.lineWidth = w;
+        g.strokeStyle = b;
+        g.stroke(p);
       }
     }
-    oval(0, 0, 48, 4, "rgba(72,36,22," + 0.15 * (1 - held) + ")");
-    ctx.translate(0, -27 * held - 28 * roll);
-    ctx.translate(0, -19);
-    ctx.rotate(roll * 2.9);
-    ctx.translate(0, 19);
-    let hip = -30 + 12 * sleep + 7 * sit - 11 * stretch + bob,
-      shoulder = -31 + 13 * sleep - 12 * sit + 15 * stretch + 6 * sniff + bob;
-    let tx = -57 + 8 * sin(t * 1.4) + 20 * sit,
-      ty = -53 - 12 * sin(t * 1.7) + 41 * sleep + 23 * run + 19 * sit;
-    for (let [color, width] of [
-      [fur, 11],
-      [dark, 11.2],
-      [cream, 11.5],
-    ]) {
-      let f = color === fur ? 1 : color === dark ? 0.38 : 0.19;
-      let endX = tx + (-78 + 32 * sit + 10 * sin(t) - tx) * f;
-      let endY = ty + (-5 - ty) * f;
-      if (color === fur)
-        path(
-          "M-20 " +
-            hip +
-            " Q-55 " +
-            (hip + 25) +
-            " " +
-            (-59 + 18 * sit) +
-            " " +
-            ((hip + ty) / 2 + 12) +
-            " Q-69 " +
-            (ty - 9) +
-            " " +
-            tx +
-            " " +
-            ty,
-          color,
-          width,
-        );
-      else
-        oval(
-          tx + (tx - endX) * -0.22,
-          ty + f * 3,
-          width * 0.52,
-          width * (f + 0.28),
-          color,
-        );
+    function path(d, ...style) {
+      fill(new Path2D(d), ...style);
     }
-    function leg(front, back) {
-      const phase = q + (front ? 1.45 : 0) + (back ? Math.PI - run * 2.4 : 0);
-      let base = front ? 16 : -20,
-        top = front ? shoulder : hip;
+    function oval(u, v, w, h, f, r = 0, b = null) {
+      let p = new Path2D();
+      p.ellipse(u, v, w, h, r, 0, 7);
+      fill(p, f, b);
+    }
+    function grad(top, bot, ...colors) {
+      let h = g.createLinearGradient(0, top, 0, bot);
+      colors.forEach((c, i) => h.addColorStop(i / (colors.length - 1), c));
+      return h;
+    }
+    g.save();
+    g.translate(x, y);
+    g.scale(z * m.face, z);
+    g.lineCap = g.lineJoin = "round";
+    oval(0, 0, 43, 2.7, "rgba(65,36,24," + 0.105 * (1 - held) + ")");
+    const arc = sin(PI * clamp(m.age / 0.68)) * pounce;
+    g.translate(
+      0,
+      -23 * held - 20 * back - 21 * arc - (a === "startle" ? 9 * angry : 0),
+    );
+    g.translate(0, -20);
+    g.rotate(
+      2.99 * back + 0.12 * held * sin(4 * t) + 0.16 * chase * sin(t * 9),
+    );
+    g.translate(0, 20);
+    const h =
+        -36 +
+        15 * sit +
+        19 * sleep * (1 - back) -
+        9 * stretch +
+        bob +
+        9 * stalk,
+      s =
+        -36 -
+        12 * sit +
+        19 * sleep * (1 - back) +
+        17 * stretch +
+        6 * sniff +
+        10 * stalk -
+        9 * scratch +
+        bob,
+      rear = -22 + 8 * sit + 10 * curl,
+      front = 17 - 4 * sit + 5 * stretch - 9 * curl;
+    // Cubic tail, tapered and banded along the curve
+    const low = clamp(sleep + sit * 0.82 + run * 0.62),
+      tx = -51 + sin(1.83 * t) * 9 + low * 57 + 17 * curl + chase * 58,
+      ty = -72 + low * 64 + sin(t * 2.3) * 5 + angry * 14;
+    function tail() {
+      const point = (u) => {
+        const v = 1 - u;
+        return [
+          v ** 3 * rear +
+            3 * v * v * u * (-60 + 8 * low) +
+            3 * v * u * u * (-70 + 14 * low + 7 * sin(t * 1.7)) +
+            u ** 3 * tx,
+          v ** 3 * h +
+            3 * v * v * u * (h + 17 - 10 * sleep) +
+            3 * v * u * u * (-94 + 91 * low + 5 * sin(1.7 * t)) +
+            u ** 3 * ty,
+        ];
+      };
+      for (let pass = 0; pass < 2; pass++) {
+        let p = point(0);
+        for (let j = 1; j <= 32; j++) {
+          const v = point(j / 32);
+          g.beginPath();
+          g.moveTo(...p);
+          g.lineTo(...v);
+          g.lineWidth = 10.5 - j * 0.095 + (pass ? 0 : 1.5);
+          g.strokeStyle = pass
+            ? j > 28
+              ? milk
+              : [14, 15, 21, 22, 26].includes(j)
+                ? stripe
+                : fur
+            : line;
+          g.stroke();
+          p = v;
+        }
+      }
+    }
+    tail();
+    function leg(isFront, far) {
+      const phase = q + (isFront ? 1.6 : 0) + (far ? PI - 2.4 * run : 0);
+      let u = isFront ? front : rear,
+        v = isFront ? s : h;
+      const alternating = (far ? -1 : 1) * sin(t * 7);
       let px =
-        base +
-        (back ? -5 : 4) +
-        move * (13 + 8 * run) * sin(phase) +
-        sleep * (front ? 5 : 16) +
-        sit * (front ? 3 : 18) +
-        (front ? 18 : -5) * stretch;
-      let py = -5 - Math.max(0, cos(phase)) * move * 10 + held * 16;
-      px += (m.air || 0) * (front ? 9 : -7);
-      py -= (m.air || 0) * (front ? 10 : 6);
-      if (front && !back) {
-        let lift =
-          groom * (0.85 + 0.12 * sin(t * 7)) +
-          mix("swat", a === "swat", 14) * (0.65 + 0.32 * sin(t * 16));
-        py -= lift * 36;
-        px += lift * 24 - groom * 16;
-        py += groom * 7;
+        u +
+        (far ? -4 : 4) +
+        move * (14 + run * 7) * sin(phase) +
+        (isFront ? 16 : -4) * stretch +
+        (isFront ? 3 : 17) * sit +
+        (isFront ? 5 : 12) * sleep +
+        (isFront ? 21 : -21) * side +
+        held * 4 * alternating;
+      let py =
+        -4 -
+        Math.max(0, cos(phase)) * move * 10 +
+        held * 13 -
+        4 * held * alternating -
+        ((m.air || 0) + arc) * (isFront ? 11 : 7);
+      if (isFront) {
+        const reach =
+          (far
+            ? 0
+            : groom * (0.9 + 0.08 * sin(7 * t)) +
+              swat * (0.72 + 0.18 * sin(t * 16))) +
+          scratch * (0.85 + 0.12 * alternating);
+        py -= reach * 37 + knead * (1 + alternating) * 5;
+        px += reach * (19 - 10 * groom) + knead * 5 + 10 * arc;
       }
-      let color = back ? dark : fur;
-      path(
-        "M" +
-          base +
-          " " +
-          top +
-          " Q" +
-          (base + (front ? -3 : 10)) +
-          " " +
-          top * 0.48 +
-          " " +
-          px +
-          " " +
-          py,
-        color,
-        front ? 12 : 16,
-      );
-      oval(px + 2, py, 8, 5, back ? "#dab699" : cream);
+      if (back) {
+        py -= back * (10 + alternating * 2);
+        px += back * (isFront ? -12 : 5);
+      }
+      const knee = u + (isFront ? -2 : 9) + 0.42 * (px - u),
+        mid = (v + py) / 2;
+      const foot = far ? toe : white;
+      const p = new Path2D();
+      p.moveTo(u - 6, v);
+      p.quadraticCurveTo(knee - 5, mid, px - 3.8, py);
+      p.quadraticCurveTo(px, py + 3, px + 3.6, py);
+      p.quadraticCurveTo(knee + 5, mid, u + 6, v);
+      fill(p, far ? shade : grad(v, py, fur, light, milk), line, 0.84);
+      oval(px + 1.6, py, 5.9, 3.65, foot, 0.02, line);
+      if (!far) {
+        oval(px, py - 2.4, 3.55, 3, white);
+        path(
+          "M" + (px + 3) + " " + (py + 3) + "q1 -1 0 -2",
+          null,
+          "#c69881",
+          0.6,
+        );
+      }
     }
     leg(false, true);
     leg(true, true);
-    path(
-      "M-19 " +
-        hip +
-        " Q0 " +
-        ((hip + shoulder) / 2 + 5 * run * sin(q)) +
-        " 18 " +
-        shoulder,
-      fur,
-      34 + breath * 1.4,
+    const b = breath * 0.8,
+      hip = h - 14 - b,
+      neck = s - 12 - b;
+    const body = new Path2D();
+    body.moveTo(rear - 14, h + 3);
+    body.bezierCurveTo(
+      rear - 17,
+      hip - 4,
+      rear + 1,
+      hip - 3,
+      rear + 11,
+      hip + 1,
     );
-    oval(-19, hip, 20, 18 + breath, fur);
-    oval(17, shoulder + 4, 12, 14 + breath, cream);
-    for (let i = -1; i <= 1; i++)
-      oval(
-        -6 + i * 9,
-        (hip + shoulder) / 2 - 10,
-        2.8,
-        7 - Math.abs(i) * 2,
-        dark,
-        -0.25,
+    body.quadraticCurveTo(2, (hip + neck) / 2 + 3, front + 1, neck);
+    body.bezierCurveTo(front + 17, neck - 2, front + 17, s + 16, front, s + 14);
+    body.quadraticCurveTo(
+      -4,
+      (s + h) / 2 + 10 + sit * 12 - b,
+      rear + 3,
+      h + 14,
+    );
+    body.quadraticCurveTo(rear - 12, h + 17, rear - 14, h + 3);
+    fill(
+      body,
+      grad(Math.min(hip, neck), h + 14, light, fur, fur, milk),
+      line,
+      1,
+    );
+    g.save();
+    g.clip(body);
+    for (let i = 0; i < 3; i++) {
+      let u = rear + 2 + i * 8,
+        v = hip + (neck - hip) * i * 0.21;
+      path(
+        "M" + u + " " + (v - 5) + "q-2 9 4 " + (16 - i * 2) + "q-1 -8 2 -16Z",
+        stripe,
       );
-    leg(false, false);
-    leg(true, false);
-    oval(-21, hip + 5, 16, 14, fur);
-    ctx.translate(
-      28 - 10 * sit + 8 * stretch - 5 * sleep,
-      shoulder -
-        15 +
-        13 * sleep +
-        9 * stretch +
-        10 * sniff +
-        groom * (7 + 3 * sin(t * 7)) +
-        breath,
-    );
-    ctx.rotate(
-      0.045 * sin(t * 1.9) +
-        0.28 * sniff +
-        0.26 * groom -
-        0.19 * happy -
-        0.24 * mix("yawn", a === "yawn"),
-    );
-    for (let i of [-1, 1]) {
-      ctx.save();
-      ctx.translate(i * 14, -10);
-      ctx.rotate(
-        i *
-          (0.16 +
-            0.95 * angry +
-            0.24 * sleep +
-            (i === 1 ? 0.32 : 0) *
-              Math.exp(-10 * Math.abs(t - (this.flick || -2)))),
-      );
-      path("M-9 3 Q-7 -20 0 -20 Q5 -19 10 4Z", fur);
-      path("M-6 0 Q0 -28 6 0Z", inside);
-      ctx.restore();
     }
-    oval(0, 0, 25, 21, fur);
-    for (let i of [-1, 0, 1])
-      oval(i * 6, -16, 2, 5 - Math.abs(i), dark, i * 0.16);
-    oval(5, 10, 17, 11, cream);
+    oval(front + 7, s + 5, 12, 17, milk, 0.24);
+    for (let i = 0; i < 29; i++) {
+      const u = rear - 10 + ((i * 37) % 56),
+        v = h - 11 + ((i * 19) % 23);
+      path(
+        "M" + u + " " + v + "l-2 1.1",
+        null,
+        i % 2 ? "#fff7df55" : "#6a351322",
+        0.65,
+      );
+    }
+    g.restore();
+    leg(false, false);
+    oval(rear, h + 3, 12, 11.4, grad(h - 11, h + 15, fur, fur, light));
+    path("M" + (rear + 6) + " " + (h - 5) + "q10 7 2 16", null, line, 0.72);
+    leg(true, false);
+    if (curl > 0.01) {
+      g.save();
+      g.globalAlpha *= curl;
+      path("M-40 -14 Q-40 1 -5 -7", null, line, 11);
+      path("M-40 -14 Q-40 1 -5 -7", null, fur, 9.5);
+      oval(-6, -7, 6, 4.6, white);
+      g.restore();
+    }
+    // Soft throat and cheek line
+    const hx = front + 10 - 5 * sit - 10 * curl + sniff * 6 - 4 * chase,
+      hy =
+        s -
+        17 +
+        13 * sleep * (1 - back) +
+        24 * back +
+        7 * stretch +
+        8 * sniff +
+        groom * (6 + 2 * sin(t * 7)) +
+        breath -
+        4 * peek;
+    oval(front + 4, s - 4, 10, 13, milk);
+    g.translate(hx, hy);
+    g.rotate(
+      0.035 * sin(t * 1.55) +
+        0.28 * sniff +
+        0.29 * groom -
+        0.2 * happy -
+        0.23 * yawn +
+        tilt * (0.19 + 0.1 * sin(t * 2.4)) +
+        0.25 * curl +
+        0.48 * side -
+        1.44 * back -
+        0.27 * chase,
+    );
+    for (const i of [-1, 1]) {
+      g.save();
+      g.translate(i * 13, -10);
+      g.rotate(
+        i *
+          (0.22 +
+            0.84 * angry +
+            0.24 * sleep +
+            (i === 1 ? 0.32 : 0.08) *
+              Math.exp(-11 * Math.abs(t - (this.flick ?? -3)))),
+      );
+      path("M-9 2 Q-8 -16 -4 -22 Q-1 -25 10 0Z", light, line, 1);
+      path(
+        "M-6 -2 Q-6 -14 -4 -18 Q0 -14 6 -2Z",
+        grad(-17, -2, "#e68577", "#ffc8b3"),
+      );
+      path("M-6 0 l-1 -8 4 4 1 -5 4 7Z", milk);
+      g.restore();
+    }
+    const head = new Path2D(
+      "M-22 -3 C-20 -25 17 -26 22 -4 L24 3 22 3 24 7 20 7 Q17 18 3 19 Q-12 20 -19 10 L-24 8 -21 5 -25 3Z",
+    );
+    fill(head, grad(-18, 16, light, fur, light, milk), line, 1);
+    g.save();
+    g.clip(head);
+    for (const i of [-1, 0, 1]) {
+      g.save();
+      g.translate(i * 6 + 1, -19);
+      g.rotate(i * 0.25);
+      path("M-2 -2 Q-3 6 0 10 Q1 4 3 -2Z", stripe);
+      g.restore();
+    }
+    path("M-20 11 Q-5 9 2 -5 Q6 6 22 10 L20 23 H-16Z", white);
+    for (let i of [-1, 1]) {
+      g.save();
+      g.scale(i, 1);
+      path("M24 -4 Q19 0 15 0 Q19 2 25 -1 M25 3 L17 5 24 6Z", stripe);
+      g.restore();
+    }
+    g.restore();
     const shut = Math.max(
       sleep,
-      happy,
-      clamp(1 - Math.abs(t - (this.closed ?? -5) - 0.1) * 10),
+      happy * (0.85 + 0.15 * cos(t * 3)),
+      clamp(1 - Math.abs(t - (this.closed ?? -4) - 0.11) * 9),
     );
-    const ink = "#382830";
-    for (let i of [-1, 1]) {
-      const u = 5 + i * 10;
+    const gaze = 2.6 - 2 * tilt - 2 * peek + 1.3 * sin(t * 1.7) * tilt;
+    for (const i of [-1, 1]) {
+      g.save();
+      g.translate(gaze + i * 10.2, 1.2);
+      oval(0, 6.4, 4.6, 1.75, "#ed85704d");
       if (shut > 0.78)
-        path("M" + (u - 4) + " 2 q4 " + (4 - 8 * happy) + " 8 0", ink, 1.8);
+        path("M-4 1 Q0 " + (5 - 8 * happy) + " 4 1", null, ink, 1.45);
       else {
+        g.rotate(-i * angry * 0.26);
+        g.scale(1, (1 - shut) * (1 - 0.32 * angry));
         oval(
-          u,
-          1,
-          3.35,
-          5 * (1 - shut) * (1 - 0.5 * angry),
+          0,
+          0,
+          4.55,
+          5.85,
+          grad(-5, 5, "#3d2928", "#75533b", "#c39351"),
+          0,
           ink,
-          -i * angry * 0.5,
         );
-        oval(u + 1, 0, 1, 1, "white");
+        oval(0.3, -0.7, 2.85, 4.6, "#33262a");
+        path("M-4.6 -2 Q-1 -8.3 4.4 -3", null, ink, 1.4);
+        oval(-1.4, -2.75, 1.47, 1.56, "#fffdf1");
+        oval(1.9, 2.4, 0.76, 0.84, white);
       }
-      for (let j = 0; j < 2; j++)
+      g.restore();
+    }
+    g.translate(gaze, 0);
+    for (let i of [-1, 1])
+      for (let j = 0; j < 3; j++) {
         path(
           "M" +
-            (6 + 11 * i) +
+            i * 9 +
             " " +
-            (9 + j * 3) +
-            " l" +
-            14 * i +
+            (8 + j * 1.8) +
+            "q" +
+            i * 10 +
             " " +
-            (j * 4 - 2),
-          "#62433999",
-          0.9,
+            (j * 2 - 3) +
+            " " +
+            i * (20 - j * 1.5) +
+            " " +
+            (j * 4 - 4),
+          null,
+          "#764634a6",
+          0.65,
         );
-    }
-    oval(6, 7, 3, 2, "#a55b54");
-    path("M1 11 q3 2 5 -1 q2 3 5 1", ink, 1.1);
-    if (a === "yawn")
+      }
+    path("M-3 7 Q0 5 3 7 Q0 12 -3 7", "#ee8c86", "#ad645b", 0.65);
+    path("M-4 11 Q-1 13 0 10 Q1 13 4 11", null, ink, 0.9);
+    if (yawn > 0.05)
       oval(
-        6,
-        14,
-        4,
-        1 + 6 * Math.sin((Math.PI * m.age) / (m.age + m.left)),
+        0,
+        13,
+        3 * yawn,
+        1 + 4 * yawn * sin(PI * clamp(m.age / (m.age + m.left))),
         ink,
       );
-    if (a === "groom") oval(7, 14, 2, 3 + 2 * sin(t * 7), inside);
-    ctx.restore();
+    if (groom > 0.2) oval(0, 14, 1.9, 2.4 + sin(t * 7), "#ef9291");
+    g.restore();
   }
 }
