@@ -80,7 +80,7 @@ function pick(items, weight) {
 }
 class World {
   constructor() {
-    this.next = 6 + Math.random() * 8;
+    this.next = randomRange(16, 32);
     this.change = 0;
     this.cool = {};
     this.last = [];
@@ -110,7 +110,7 @@ class World {
       level: randomRange(0.45, 0.92),
       born: m.t,
       end: m.t + randomRange(42, 95),
-      tryAt: m.t + randomRange(2, 7),
+      tryAt: m.t + randomRange(8, 17),
     };
   }
   visit(m, env) {
@@ -129,7 +129,7 @@ class World {
       ["sniff", 1.4],
       ...furnishings[f.kind].map(([a, d]) => [a, d * randomRange(0.85, 1.23)]),
     );
-    f.tryAt = m.t + 100;
+    f.tryAt = m.t + randomRange(150, 210);
     f.rewarded = false;
   }
   spawn(m, kind) {
@@ -235,7 +235,7 @@ class World {
         if (["post", "plant"].includes(f.kind)) m.face = f.x > m.s.x ? 1 : -1;
       } else if (t > f.end) {
         this.item = null;
-        this.change = t + randomRange(6, 28);
+        this.change = t + randomRange(20, 48);
       } else if (
         t > f.tryAt &&
         !m.tracking &&
@@ -250,7 +250,7 @@ class World {
       this.spawn(m);
       this.next =
         t +
-        (this.large ? randomRange(21, 48) : randomRange(38, 86)) *
+        (this.large ? randomRange(38, 78) : randomRange(65, 125)) *
           (1.25 - m.data.traits[2] * 0.45);
     }
     const e = this.event;

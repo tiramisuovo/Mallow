@@ -244,8 +244,8 @@ class Mind {
       return this.enter("sniff", 2 + rand() * 3);
     if (e < 0.13) return this.enter("sleep", 60 + rand() * 100);
     const options = [
-      ["sit", 2, 5, 18],
-      ["watch", c * 2, 3, 6],
+      ["sit", 3, 14, 30],
+      ["watch", c * 2.5, 6, 10],
       ["blink", affinity, 0.9, 1],
       ["tail", fun * e * (env.span > 270 ? 1.3 : 0.5), 2.2, 1.1],
       ["roll", affinity * (1 - r) * 0.45, 2, 1],
@@ -262,20 +262,21 @@ class Mind {
       ["groom", 1.4, 4, 7],
       ["stretch", 0.65, 2, 2],
       ["yawn", 1 - e, 2, 1],
-      ["sleep", (1 - e) ** 2 * 8 + (!env.light ? 0.7 : 0), 25, 110],
+      ["sleep", (1 - e) ** 2 * 8 + (!env.light ? 0.7 : 0), 40, 135],
       [
         "zoom",
-        fun * e * (dusk ? 2 : 0.45) * (env.span > 350 ? 1.5 : 0.6),
+        fun * e * (dusk ? 1.2 : 0.25) * (env.span > 350 ? 1.5 : 0.6),
         4,
         6,
         1 - x,
       ],
-      ["hunt", fun * e * 2, 4, 6, rand()],
-      ["run", e, 3, 2, rand()],
+      ["hunt", fun * e * 1.2, 4, 6, rand()],
+      ["run", e * 0.6, 3, 2, rand()],
       ["seek", affinity * (1 - r) * 2, 7, 5, env.cursor ?? 0.5],
       ["avoid", r * 4, 3, 2, x > 0.5 ? 0.1 : 0.9],
     ];
     for (const opt of options) {
+      if (opt[0] === "walk" || opt[0] === "seek") opt[1] *= 0.7;
       if (this.cool[opt[0]] > this.t) opt[1] = 0;
       else if (this.recent.includes(opt[0])) opt[1] *= 0.29;
     }

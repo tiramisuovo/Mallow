@@ -28,7 +28,7 @@ final class Route {
     Route(long slot,int hour,double start,double play,String action,int w,int h,int size,String mode,String preferred,String nap,String pinned,double position){
         Random r=new Random(slot*21773L);
         boolean sleeping=action.equals("sleep") || ((hour<6||hour>=22)&&r.nextDouble()<.82);
-        resting=sleeping || r.nextDouble()>.46+.38*play;
+        resting=sleeping || r.nextDouble()>.24+.28*play;
         boolean room=!mode.equals("compact")&&(mode.equals("large")||w>=250&&h>=300);
         width=(int)Math.min(Math.min(room?w*.41:w,room?h*.6:h*4./3),1.48*size);
         height=width*3/4;
@@ -38,7 +38,7 @@ final class Route {
         if(resting)chosen=Arrays.asList("bed","cushion","blanket").get(r.nextInt(3));
         boolean fixed=large&&(props.contains(pinned)||pinned.equals("window"));
         item=large?(fixed?pinned:chosen):"";
-        visitor=!sleeping&&r.nextDouble()<(large?.62:.25)?visitors[(int)(Math.pow(r.nextDouble(),1.65)*visitors.length)]:"";
+        visitor=!sleeping&&r.nextDouble()<(large?.38:.16)?visitors[(int)(Math.pow(r.nextDouble(),1.65)*visitors.length)]:"";
         double x=Math.max(.03,Math.min(.97,start));
         double end=x>.5?.04+.1*r.nextDouble():.86+.1*r.nextDouble();
 
@@ -67,7 +67,7 @@ final class Route {
             }
             return;
         }
-        boolean fast=r.nextDouble()<.22;
+        boolean fast=r.nextDouble()<.12;
         double startX=x;
         boolean jump=!wall&&!item.isEmpty();
         double approach=jump?bound(end+Math.signum(x-end)*Math.min(Math.abs(x-end),124*sx)):end;
