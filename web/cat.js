@@ -112,22 +112,22 @@ class Cat {
     );
     g.translate(0, 20);
     const h =
-        -36 +
-        15 * sit +
-        19 * sleep * (1 - back) -
+        -33 +
+        12 * sit +
+        15 * sleep * (1 - back) -
         9 * stretch +
         bob +
         9 * stalk,
       s =
-        -36 -
-        12 * sit +
-        19 * sleep * (1 - back) +
-        17 * stretch +
+        -33 -
+        11 * sit +
+        15 * sleep * (1 - back) +
+        14 * stretch +
         6 * sniff +
         10 * stalk -
         9 * scratch +
         bob,
-      rear = -22 + 8 * sit + 10 * curl,
+      rear = -21 + 6 * sit + 10 * curl,
       front = 17 - 4 * sit + 5 * stretch - 9 * curl;
     // Cubic tail, tapered and banded along the curve
     const low = clamp(sleep + sit * 0.82 + run * 0.62),
@@ -211,63 +211,95 @@ class Cat {
             : groom * (0.9 + 0.08 * sin(7 * t)) +
               swat * (0.72 + 0.18 * sin(t * 16))) +
           scratch * (0.85 + 0.12 * alternating);
-        py -= reach * 37 + knead * (1 + alternating) * 5;
-        px += reach * (19 - 10 * groom) + knead * 5 + 10 * arc;
+        py -= reach * (37 - 6 * groom) + knead * (1 + alternating) * 5;
+        px += reach * (19 - 6 * groom) + knead * 5 + 10 * arc;
       }
       if (back) {
         py -= back * (10 + alternating * 2);
         px += back * (isFront ? -12 : 5);
       }
-      const knee = u + (isFront ? -2 : 9) + 0.42 * (px - u),
-        mid = (v + py) / 2;
-      const foot = far ? toe : white;
+      // Taper the limb continuously into the toes, even when a paw lifts.
+      const bend = (isFront ? -2 : 4.4) * (1 - sleep),
+        mid = (v + py) / 2,
+        knee = (u + px) / 2 + bend,
+        root = isFront ? 8.1 : 10.4;
       const p = new Path2D();
-      p.moveTo(u - 6, v);
-      p.quadraticCurveTo(knee - 5, mid, px - 3.8, py);
-      p.quadraticCurveTo(px, py + 3, px + 3.6, py);
-      p.quadraticCurveTo(knee + 5, mid, u + 6, v);
-      fill(p, far ? shade : grad(v, py, fur, light, milk), line, 0.84);
-      oval(px + 1.6, py, 5.9, 3.65, foot, 0.02, line);
-      if (!far) {
-        oval(px, py - 2.4, 3.55, 3, white);
-        path(
-          "M" + (px + 3) + " " + (py + 3) + "q1 -1 0 -2",
-          null,
-          "#c69881",
-          0.6,
-        );
-      }
+      p.moveTo(u - root, v);
+      p.bezierCurveTo(
+        u - root - 1,
+        v + (py - v) * 0.34,
+        knee - 5.5,
+        mid,
+        px - 5.2,
+        py - 2,
+      );
+      p.bezierCurveTo(px - 6.3, py + 3.3, px - 3, py + 4.2, px + 1.2, py + 4.2);
+      p.bezierCurveTo(
+        px + 9.6,
+        py + 4.8,
+        px + 10.5,
+        py - 1.8,
+        px + 5.2,
+        py - 3.5,
+      );
+      p.bezierCurveTo(
+        knee + 5.9,
+        mid,
+        u + root + 1,
+        v + (py - v) * 0.36,
+        u + root,
+        v,
+      );
+      p.closePath();
+      return { p, px, py, far };
     }
-    leg(false, true);
-    leg(true, true);
-    const b = breath * 0.8,
-      hip = h - 14 - b,
-      neck = s - 12 - b;
+    const legs = [
+      leg(false, true),
+      leg(true, true),
+      leg(false, false),
+      leg(true, false),
+    ];
+    const b = breath * 0.72,
+      hip = h - 16 - b,
+      neck = s - 15 - b;
     const body = new Path2D();
-    body.moveTo(rear - 14, h + 3);
+    // One continuous back from the rump through the shoulders.
+    body.moveTo(rear - 15, h + 1);
+    body.bezierCurveTo(rear - 15, hip - 4, rear + 1, hip - 2, front - 7, neck);
     body.bezierCurveTo(
-      rear - 17,
-      hip - 4,
-      rear + 1,
-      hip - 3,
-      rear + 11,
-      hip + 1,
+      front + 12,
+      neck - 3,
+      front + 18,
+      s + 8,
+      front + 7,
+      s + 15,
     );
-    body.quadraticCurveTo(2, (hip + neck) / 2 + 3, front + 1, neck);
-    body.bezierCurveTo(front + 17, neck - 2, front + 17, s + 16, front, s + 14);
-    body.quadraticCurveTo(
-      -4,
-      (s + h) / 2 + 10 + sit * 12 - b,
+    body.bezierCurveTo(
+      front - 1,
+      s + 19,
+      -2 + sit * 9,
+      (s + h) * 0.5 + 20 + sit * 11 - b,
       rear + 3,
       h + 14,
     );
-    body.quadraticCurveTo(rear - 12, h + 17, rear - 14, h + 3);
-    fill(
-      body,
-      grad(Math.min(hip, neck), h + 14, light, fur, fur, milk),
-      line,
-      1,
+    body.bezierCurveTo(rear - 9, h + 17, rear - 16, h + 11, rear - 15, h + 1);
+    body.closePath();
+    const coat = grad(
+      Math.min(hip, neck) - 1,
+      Math.max(h, s) + 17,
+      light,
+      fur,
+      fur,
+      light,
+      milk,
     );
+    // Underpaint the outline once. The shared coat covers internal edges.
+    for (const part of [body, ...legs.map((l) => l.p)])
+      fill(part, null, line, 1.7);
+    for (const l of legs)
+      if (l.far) fill(l.p, grad(l.py - 18, l.py, shade, shade, toe));
+    fill(body, coat);
+    for (const l of legs) if (!l.far) fill(l.p, coat);
     g.save();
     g.clip(body);
     for (let i = 0; i < 3; i++) {
@@ -290,10 +322,30 @@ class Cat {
       );
     }
     g.restore();
-    leg(false, false);
-    oval(rear, h + 3, 12, 11.4, grad(h - 11, h + 15, fur, fur, light));
-    path("M" + (rear + 6) + " " + (h - 5) + "q10 7 2 16", null, line, 0.72);
-    leg(true, false);
+    for (const { p, px, py, far } of legs) {
+      if (far) continue;
+      g.save();
+      g.clip(p);
+      // Warm reflected light over the ankle gives the raised paw depth.
+      const ankle = g.createRadialGradient(px, py - 4, 0, px, py - 4, 14);
+      ankle.addColorStop(0, light + "b0");
+      ankle.addColorStop(1, light + "00");
+      oval(px, py - 4, 15, 15, ankle);
+      const sock = g.createRadialGradient(px + 1, py + 2, 3, px, py, 13);
+      sock.addColorStop(0, white);
+      sock.addColorStop(0.54, milk);
+      sock.addColorStop(1, milk + "00");
+      oval(px, py, 14, 14, sock);
+      for (const toeX of [px + 2.2, px + 5.5]) {
+        path(
+          "M" + toeX + " " + (py + 3.9) + "q.85 -1.5 -.25 -2.7",
+          null,
+          "#bd876d99",
+          0.65,
+        );
+      }
+      g.restore();
+    }
     if (curl > 0.01) {
       g.save();
       g.globalAlpha *= curl;
@@ -316,12 +368,12 @@ class Cat {
         4 * peek;
     g.save();
     g.translate(front + 3, s - 4);
-    g.scale(1, 1 - 0.37 * sleep - 0.3 * stretch);
+    g.scale(1.04, 0.88 - 0.32 * sleep - 0.27 * stretch);
     g.rotate(0.045 * breath);
     path(
       "M-12 -9 Q-14 0 -17 3 L-12 2 Q-12 7 -14 10 L-9 8 Q-8 14 -3 17 L-3 14 Q2 20 4 20 L5 15 Q10 16 13 8 L10 9 Q15 5 15 -2 L17 0 Q15 -9 10 -12Z",
-      grad(-10, 19, toe, milk, white),
-      "#b981594d",
+      grad(-10, 19, milk, milk, white),
+      "#b9815922",
       0.7,
     );
     path(

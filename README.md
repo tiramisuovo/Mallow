@@ -1,4 +1,4 @@
-# Mallow 1.3
+# Mallow 1.4
 
 A small, offline cat companion. Time away restores energy and lets irritation fade. There are no reminders, deadlines or care requirements.
 
@@ -20,7 +20,7 @@ A local Windows PowerShell helper checks the foreground window rectangle and the
 
 ## Android
 
-Install Mallow-1.3.apk on Android 8 or later with an up-to-date Android System WebView. The supplied test APK uses the same test key as the original download. Install over the original to keep your cat. Export before uninstalling. On the home screen, open the launcher's widget picker, find Mallow, drag it onto the wallpaper and resize it. If an older widget stays cached, remove just the widget and add it again.
+Install Mallow-1.4.apk on Android 8 or later with an up-to-date Android System WebView. The supplied test APK uses the same test key as the original download. Install over the original to keep your cat. Export before uninstalling. On the home screen, open the launcher's widget picker, find Mallow, drag it onto the wallpaper and resize it. If an older widget stays cached, remove just the widget and add it again.
 
 Tap the widget to call the cat and open the smooth interactive activity. Android displays the system wallpaper through the transparent WebView and window. No wallpaper screenshot, floating overlay, Internet access, background service or notification is used. Back returns to the launcher. The interactive activity occupies the screen and receives touches while open. The widget itself occupies its grid cells, including its transparent pixels.
 
@@ -45,7 +45,7 @@ The file includes a random cat ID, stable personality, learned habits, coat and 
 
 ## Build and test
 
-Use Node.js 24. Run `node mind.test.js` and `node world.test.js` with no dependencies. For renderer tests install Playwright using `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. Serve the assets with `python3 -m http.server 8061 --bind 127.0.0.1 --directory web`. In another terminal run `node checks/render.cjs`. CHROMIUM_PATH can select an installed Chromium. These tests simulate both host bridges. Run `bash checks/widget.sh` with JDK 21 for route and sprite checks. With the same local server, `node checks/sprites.cjs` regenerates launcher assets after rig edits. On Linux, `node checks/illustrations.cjs` renders a PNG sheet under /tmp. With FFmpeg installed, `node checks/preview.cjs` produces a transparent WebP demonstration there.
+Use Node.js 24. Run `node mind.test.js` and `node world.test.js` with no dependencies. For renderer tests install Playwright using `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. Serve the assets with `python3 -m http.server 8061 --bind 127.0.0.1 --directory web`. In another terminal run `node checks/render.cjs`. CHROMIUM_PATH can select an installed Chromium. These tests simulate both host bridges. Run `bash checks/widget.sh` with JDK 21 for route and sprite checks. With the same local server, `node checks/sprites.cjs` regenerates launcher assets after rig edits. Run `node checks/proportions.cjs` to compare four poses in all three coats. On Linux, `node checks/illustrations.cjs` renders a PNG sheet under /tmp. With FFmpeg installed, `node checks/preview.cjs` produces a transparent WebP demonstration there.
 
 On Windows run `npm ci`, then `npm start` or `npm run dist` for a portable executable in dist. The supplied ZIP uses the unpacked official Electron 45.8.2 win32-x64 runtime. To reproduce that layout replace resources/default_app.asar with a resources/app directory containing package.json, windows and web. Copy windows/watch.ps1 to resources/windows/watch.ps1 and rename electron.exe to Mallow.exe. Retain both license files.
 
