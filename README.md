@@ -1,6 +1,17 @@
-# Mallow 1.4
+# Mallow 1.5
 
 A small, offline cat companion. Time away restores energy and lets irritation fade. There are no reminders, deadlines or care requirements.
+
+## Place furniture, offer treats and play
+
+Right-click Mallow on Windows, or tap the Android widget and hold a blank area of the interactive view for about three quarters of a second.
+
+- Open **Furniture**, choose a piece and press **Place**. Click or tap a free spot. The shelf uses both coordinates. Other pieces rest along the bottom at the chosen horizontal position. Placement selects Large mode and keeps one piece per device. Placing another replaces it. Positions adjust to keep a clear landing zone.
+- Tap a piece to invite a visit. Mallow can perch on shelves, settle into beds, hop over box rims and approach a post or plant from the side. Turning off **Keep on screen** restores rotation. **Clear furniture** removes the piece and selects Compact mode. Switch Space to Automatic or Large to resume spontaneous visits.
+- **Offer a treat** serves a small dish. Mallow finishes landing before eating. No hunger meter, timers, rewards or health effects are attached to feeding.
+- **Butterfly** starts a chase. Mallow looks up, runs, waits for lower passes and leaps. Random butterflies may also be watched or ignored. Moving toys no longer drag the kitten into the air.
+
+The widget uses the last selected furniture and adapts the layout to its own grid, including a fixed shelf height. Use the interactive view for precise placement, live physics, feeding and direct play. Furniture placement stays on the device. Personality and preferences travel with the exported cat.
 
 ## Space and play
 
@@ -20,7 +31,7 @@ A local Windows PowerShell helper checks the foreground window rectangle and the
 
 ## Android
 
-Install Mallow-1.4.apk on Android 8 or later with an up-to-date Android System WebView. The supplied test APK uses the same test key as the original download. Install over the original to keep your cat. Export before uninstalling. On the home screen, open the launcher's widget picker, find Mallow, drag it onto the wallpaper and resize it. If an older widget stays cached, remove just the widget and add it again.
+Install Mallow-1.5.apk on Android 8 or later with an up-to-date Android System WebView. The supplied test APK uses the same test key as the original download. Install over the original to keep your cat. Export before uninstalling. On the home screen, open the launcher's widget picker, find Mallow, drag it onto the wallpaper and resize it. If an older widget stays cached, remove just the widget and add it again.
 
 Tap the widget to call the cat and open the smooth interactive activity. Android displays the system wallpaper through the transparent WebView and window. No wallpaper screenshot, floating overlay, Internet access, background service or notification is used. Back returns to the launcher. The interactive activity occupies the screen and receives touches while open. The widget itself occupies its grid cells, including its transparent pixels.
 
@@ -45,7 +56,7 @@ The file includes a random cat ID, stable personality, learned habits, coat and 
 
 ## Build and test
 
-Use Node.js 24. Run `node mind.test.js` and `node world.test.js` with no dependencies. For renderer tests install Playwright using `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. Serve the assets with `python3 -m http.server 8061 --bind 127.0.0.1 --directory web`. In another terminal run `node checks/render.cjs`. CHROMIUM_PATH can select an installed Chromium. These tests simulate both host bridges. Run `bash checks/widget.sh` with JDK 21 for route and sprite checks. With the same local server, `node checks/sprites.cjs` regenerates launcher assets after rig edits. Run `node checks/proportions.cjs` to compare four poses in all three coats. On Linux, `node checks/illustrations.cjs` renders a PNG sheet under /tmp. With FFmpeg installed, `node checks/preview.cjs` produces a transparent WebP demonstration there.
+Use Node.js 24. Run `node mind.test.js`, `node world.test.js` and `node physics.test.js` with no dependencies. For renderer tests install Playwright using `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. Serve the assets with `python3 -m http.server 8061 --bind 127.0.0.1 --directory web`. In another terminal run `node checks/render.cjs` and `node checks/play.cjs`. CHROMIUM_PATH can select an installed Chromium. These tests simulate both host bridges. Run `bash checks/widget.sh` with JDK 21 for route and sprite checks. With the same local server, `node checks/sprites.cjs` regenerates launcher assets after rig edits. Run `node checks/proportions.cjs` to compare four poses in all three coats. On Linux, `node checks/illustrations.cjs` renders a PNG sheet under /tmp. With FFmpeg installed, `node checks/preview.cjs` produces a transparent WebP demonstration there.
 
 On Windows run `npm ci`, then `npm start` or `npm run dist` for a portable executable in dist. The supplied ZIP uses the unpacked official Electron 45.8.2 win32-x64 runtime. To reproduce that layout replace resources/default_app.asar with a resources/app directory containing package.json, windows and web. Copy windows/watch.ps1 to resources/windows/watch.ps1 and rename electron.exe to Mallow.exe. Retain both license files.
 
@@ -54,6 +65,7 @@ For Android use Linux or WSL, a JDK 21, zip and Android SDK command line tools. 
 ## Code map and verification
 
 - web/mind.js handles state, merging, weighted decisions, interrupts and motion. Add actions to the validation list and the weighted choices in Mind.choose.
+- web/physics.js defines floor contacts, furniture clearances, shelf height, gravity and arcs. Collision shapes approximate the cat and props. Fur, tails and paw gestures can overlap the artwork.
 - web/world.js defines encounter weights, cooldowns, motion, and furniture sequences. web/objects.js draws the layers. Update checks/sprites.cjs and Route.java to include new poses in the Android widget.
 - web/cat.js draws a procedural articulated rig with blended poses. web/app.js coordinates input, render scheduling and host integration.
 - windows contains Electron IPC, tray and foreground detection. android/src/main contains the native WebView host, document picker and widget.

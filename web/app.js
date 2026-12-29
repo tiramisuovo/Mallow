@@ -16,6 +16,10 @@ const settings = {
   ...JSON.parse(localStorage.options || "{}"),
 };
 let m = new Mind(JSON.parse(localStorage.cat || "null") || fresh(), device);
+const motion = new Motion();
+let pinned = JSON.parse(localStorage.furniture || "null"),
+  nextLeap = 0,
+  pendingTreat = false;
 let world = new World(),
   oldProps = [],
   previousToy,
@@ -64,8 +68,26 @@ function resize() {
   );
   floor = H - 8 * z;
   y = clamp(y ?? floor, 100 * z, floor);
-  jump = null;
+  if (settings.space !== "compact" && W >= 230 && H >= 230)
+    z = Math.min(z, W / 420, H / 268);
+  floor = H - 8 * z;
+  // Preserve height on ordinary option changes. Revalidate old supports after resizing.
+  motion.h = Math.min(motion.h, H / z - 118);
+  motion.flight = null;
   world.resize(W, H, z, settings.space);
+  if (world.large && pinned && !world.item) restorePiece();
+  if (world.item) {
+    const span = (W - 156 * z) / z,
+      o = obstacle(world.item, span);
+    if (Math.abs(m.s.x * span - o.center) < o.gap) {
+      if (!o.wall && Math.abs(m.s.x * span - o.center) < 18) {
+        motion.support = o.f;
+        motion.last = o.f;
+        motion.h = o.top;
+        m.s.x = o.f.x;
+      } else m.s.x = motion.outside(o, m.s.x * span, span) / span;
+    }
+  }
   if (!world.large && m.visit) {
     m.visit = null;
     m.queue = [];
@@ -74,16 +96,107 @@ function resize() {
 }
 const px = (u) => 78 * z + u * (W - 156 * z),
   unit = (v) => clamp((v - 78 * z) / (W - 156 * z));
-let landing = desk ? 1 : 0.81,
-  jump = null,
-  pressTimer;
-function ground(level) {
-  return 115 * z + level * (floor - 115 * z);
+let pressTimer;
+function restorePiece() {
+  if (!pinned || !furnishings[pinned.kind]) return;
+  world.place(m, pinned.kind);
+  Object.assign(world.item, pinned, { end: Infinity });
+}
+function pinPiece(f) {
+  pinned = f ? { kind: f.kind, x: f.x, height: f.height } : null;
+  localStorage.furniture = JSON.stringify(pinned);
 }
 function base(f) {
-  return ["shelf", "platform"].includes(f.kind)
-    ? Math.max(ground(f.level), Math.min(floor, 219 * z))
-    : ground(f.level);
+  if (!furnishings[f.kind]) return eventY(f) + 15 * z;
+  return floor - (f.kind === "shelf" ? (f.height ?? 73) - 73 : 0) * z;
+}
+function propCenter(f) {
+  return (
+    base(f) -
+    ({ shelf: 66, post: 50, platform: 59, plant: 38, cushion: 16, blanket: 12 }[
+      f.kind
+    ] || 29) *
+      z
+  );
+}
+function eventY(e) {
+  const solid = obstacle(world.item, (W - 156 * z) / z);
+  let height = 15 + (1 - e.level) * (floor / z - 65);
+  if (["yarn", "cup", "mouse", "ladybug"].includes(e.kind))
+    height = { yarn: 14, cup: 11, mouse: 8, ladybug: 6 }[e.kind];
+  if (solid && !["yarn", "mouse", "cup", "ladybug"].includes(e.kind)) {
+    const dx = Math.abs(px(e.x) - px(world.item.x)) / z;
+    const lift = clamp((solid.gap + 25 - dx) / 36);
+    height = Math.max(height, (solid.rim + 22) * lift * lift * (3 - 2 * lift));
+  }
+  return floor - height * z;
+}
+function stopActivity() {
+  m.queue = [];
+  m.tracking = m.visit = null;
+  m.speed = m.stride = 0;
+  m.enter("sit", 2);
+  toy = null;
+}
+function placeAt(clientX, clientY) {
+  settings.space = "large";
+  const kind = $("#piece").value;
+  stopActivity();
+  world.item = null;
+  pinPiece(null);
+  resize();
+  if (!world.large) {
+    openSettings();
+    $("#status").textContent = "Make the window larger to place furniture.";
+    return;
+  }
+  const span = (W - 156 * z) / z;
+  let pos = unit(clientX);
+  const clearance = shapes[kind][2] + 2;
+  if (Math.abs(pos - m.s.x) * span < clearance) {
+    let side = pos >= m.s.x ? 1 : -1;
+    if (
+      m.s.x + (side * clearance) / span > 1 ||
+      m.s.x + (side * clearance) / span < 0
+    )
+      side *= -1;
+    pos = clamp(m.s.x + (side * clearance) / span);
+  }
+  world.place(m, kind);
+  Object.assign(world.item, {
+    x: pos,
+    end: Infinity,
+    tryAt: m.t + 1,
+    height:
+      kind === "shelf"
+        ? clamp((floor - clientY) / z, 73, H / z - 158)
+        : undefined,
+  });
+  pinPiece(world.item);
+  save();
+}
+function offerTreat() {
+  pendingTreat = false;
+  stopActivity();
+  if (world.item && !motion.support) m.face = m.s.x < world.item.x ? -1 : 1;
+  else m.face = m.s.x > 0.5 ? -1 : 1;
+  m.sequence(["eat", 3.8], ["blink", 2.1]);
+}
+function dish() {
+  const pos = x + 37 * z * m.face;
+  oldProps.push([pos - 25 * z, y - 28 * z, 50 * z, 38 * z]);
+  prop(
+    c,
+    "dish",
+    pos,
+    y,
+    z,
+    m.t,
+    false,
+    clamp(Math.min(m.age, m.left) * 5),
+    0,
+    clamp(1 - m.age / 3.4),
+  );
 }
 function drawThings(layer) {
   const f = world.item,
@@ -107,7 +220,7 @@ function drawThings(layer) {
   }
   if (e && layer) {
     const u = px(e.x),
-      v = ground(e.level) - 15 * z;
+      v = eventY(e);
     oldProps.push([
       u - 66 * z - 18,
       v - 65 * z - 18,
@@ -158,16 +271,15 @@ function frame(now) {
   }
   env.world = world;
   env.span = (W - 156 * z) / z;
-  const previous = m.a;
+  const old = m.s.x * env.span;
+  env.obstacle = obstacle(world.item, env.span);
+  env.occupied = !!(motion.support || motion.flight);
   m.step(dt, env);
-  if (
-    !m.tracking &&
-    !m.visit &&
-    previous !== m.a &&
-    ["walk", "run", "zoom"].includes(m.a)
-  )
-    landing = desk && Math.random() < 0.55 ? 1 : 0.06 + Math.random() * 0.92;
-  x = px(m.s.x);
+  if (world.item && world.item.born === m.t && !pinned) {
+    const f = world.item,
+      margin = (shapes[f.kind][2] + 1) / env.span;
+    if (Math.abs(f.x - m.s.x) < margin) f.x = m.s.x > 0.5 ? 0 : 1;
+  }
   const cushion = world.item;
   if (cushion?.kind === "cushion") {
     const pressure =
@@ -180,89 +292,108 @@ function frame(now) {
       (cushion.load || 0) +
       (pressure - (cushion.load || 0)) * (1 - Math.exp(-dt * 8));
   }
-  if (m.visit || m.tracking || toy) jump = null;
-  if (held) {
-    jump = null;
-    x = held.x;
-    y = held.y;
-    m.s.x = unit(x);
-  } else {
-    let target = clamp(landing * (floor - 115 * z) + 115 * z, 115 * z, floor);
+  const solid = obstacle(world.item, env.span);
+  const ceiling = H / z - 118;
+  if (solid?.f.kind === "shelf") {
+    solid.top = solid.rim = solid.f.height = clamp(solid.rim, 73, ceiling - 40);
+  }
+  let edgeHeight = 0;
+  if (
+    desk &&
+    edge &&
+    !held &&
+    edge.top > 118 * z &&
+    edge.top < floor &&
+    px(m.s.x) > edge.left + 30 * z &&
+    px(m.s.x) < edge.right - 30 * z
+  ) {
+    const high = (floor - edge.top) / z;
     if (
-      desk &&
-      edge &&
-      edge.top > 110 * z &&
-      x > edge.left + 20 &&
-      x < edge.right - 20 &&
-      edge.top < floor
+      !solid ||
+      (!m.visit &&
+        !motion.support &&
+        !motion.flight &&
+        high > solid.rim + 12 &&
+        Math.abs(old - solid.center) > solid.gap)
     )
-      target = edge.top;
-
-    if (m.visit) {
-      const f = m.visit,
-        at = m.a !== "walk";
-      const up = at
-        ? {
-            cushion: 25 - 6 * (f.load || 0),
-            shelf:
-              m.a === "sniff"
-                ? 0
-                : m.a === "climb"
-                  ? 73 * clamp(m.age * 1.4)
-                  : 73,
-            bed: 15,
-            blanket: 18,
-            platform:
-              m.a === "sniff"
-                ? 0
-                : m.a === "climb"
-                  ? 109 * clamp(m.age * 1.4)
-                  : 109,
-          }[f.kind] || 0
-        : 0;
-      target = base(f) - up * z;
-      if (m.a === "hide") target += 8 * z;
-      if (m.a === "peek") target -= 2 * z;
-      if (at && !["post", "plant"].includes(f.kind))
-        m.s.x += (f.x - m.s.x) * (1 - Math.exp(-dt * 8));
-    } else if (
-      m.tracking &&
-      ["run", "walk", "pounce", "swat", "stalk", "sniff"].includes(m.a)
-    ) {
-      target = ground(m.tracking.level);
-    } else if (toy && ["play", "pounce", "swat"].includes(m.a))
-      target = clamp(toy.y + 30 * z, 115 * z, floor);
+      edgeHeight = high;
+  }
+  const dest = motion.move(
+    dt,
+    old,
+    m.s.x * env.span,
+    env.span,
+    solid,
+    ceiling,
+    m.goal * env.span,
+    edgeHeight,
+    held ? { x: unit(held.x) * env.span, h: (floor - held.y) / z } : null,
+  );
+  m.s.x = clamp(dest / env.span);
+  x = px(m.s.x);
+  y = floor - motion.h * z;
+  if (motion.flight || Math.abs(dest - old) < 0.01) {
+    m.stride = 0;
+    if (!motion.flight) m.speed = 0;
+  }
+  m.air = motion.air;
+  if (pendingTreat && !motion.flight && !motion.v && !held) {
     if (
-      !m.visit &&
-      !m.tracking &&
-      !toy &&
-      !jump &&
-      Math.abs(target - y) > 24 * z
+      motion.support &&
+      ["box", "bag", "tunnel"].includes(motion.support.kind)
     ) {
-      jump = {
-        from: y,
-        to: target,
-        time: 0,
-        duration: clamp(Math.sqrt(Math.abs(y - target) / 1550), 0.32, 0.9),
-      };
-    }
-    if (jump) {
-      const u = clamp((jump.time += dt) / jump.duration);
-      const rise = jump.to < jump.from;
-      const progress = rise ? 1 - (1 - u) ** 2 : u * u;
-      y =
-        jump.from +
-        (jump.to - jump.from) * progress -
-        13 * z * Math.sin(Math.PI * u);
-      m.air = Math.sin(Math.PI * u);
-      if (u === 1) jump = null;
-    } else {
-      m.air = m.a === "climb" ? Math.sin(Math.PI * clamp(m.age)) : 0;
-      y += (target - y) * (1 - Math.exp(-dt * 8));
-    }
+      stopActivity();
+      const to = motion.outside(solid, dest, env.span);
+      motion.launch(dest, to, 0, solid.rim, null, solid.f, ceiling);
+    } else offerTreat();
+  }
+  const prey = m.tracking?.pursue ? m.tracking : null;
+  const target = prey
+    ? { x: px(prey.x), y: eventY(prey) }
+    : toy && m.a === "play"
+      ? toy
+      : null;
+  const rise = target ? (y - target.y) / z : 0;
+  m.look =
+    (m.look || 0) +
+    (clamp((rise - 38) / 85, 0, 1) - (m.look || 0)) * (1 - Math.exp(-dt * 9));
+  if (
+    target &&
+    !motion.flight &&
+    !motion.v &&
+    !held &&
+    m.t > nextLeap &&
+    Math.abs(target.x - x) < 68 * z &&
+    rise > 52 &&
+    rise < 212 &&
+    ceiling - motion.h > 32 &&
+    (motion.support || motion.h === 0)
+  ) {
+    const apex = clamp(rise - 42, 44, 158);
+    motion.launch(
+      dest,
+      dest,
+      motion.h,
+      motion.h + apex - 42,
+      motion.support,
+      world.item,
+      ceiling,
+    );
+    nextLeap = m.t + 1.45;
   }
   drawThings(false);
-  if (toy && m.t > toy.until) toy = null;
+  if (toy && m.t > toy.until && !down) toy = null;
+  if (toy?.type === "toy") {
+    let bottom = floor - 14;
+    if (solid && Math.abs(px(solid.f.x) - toy.x) < (solid.gap - 32) * z)
+      bottom -= solid.rim * z;
+    if (!down) {
+      toy.v = (toy.v || 0) + dt * 1600 * z;
+      toy.y += toy.v * dt;
+      if (toy.y > bottom) toy.v = toy.v > 80 ? -toy.v * 0.37 : 0;
+    }
+    toy.y = Math.min(toy.y, bottom);
+  }
   if (toy || m.bug != null) {
     let u = toy?.x ?? px(m.bug),
       v = toy?.y ?? y - 50 - 14 * Math.sin(m.t * 6);
@@ -281,6 +412,7 @@ function frame(now) {
   }
   cat.draw(c, m, x, y, z, dt);
   drawThings(true);
+  if (m.a === "eat") dish();
   if (m.a === "sleep" || (["blink", "roll"].includes(m.a) && m.age < 1.7)) {
     const night = m.a === "sleep",
       phase = night ? (m.age % 3) / 3 : m.age / 1.7;
@@ -302,10 +434,10 @@ function frame(now) {
       x,
       y,
       z,
-      item: world.item && { x: px(world.item.x), y: base(world.item) - 35 * z },
+      item: world.item && { x: px(world.item.x), y: propCenter(world.item) },
       event: world.event && {
         x: px(world.event.x),
-        y: ground(world.event.level) - 15 * z,
+        y: eventY(world.event),
       },
       lock: !!down || panel.open || !!mode,
     });
@@ -362,6 +494,10 @@ canvas.onpointerdown = (e) => {
       Math.abs(e.clientX - x) < 64 * z &&
       Math.abs(e.clientY - y + 40 * z) < 50 * z,
   };
+  if (mode === "place") {
+    clearTimeout(pressTimer);
+    return;
+  }
   if (mode) {
     clearTimeout(pressTimer);
     toss(e);
@@ -371,6 +507,7 @@ canvas.onpointermove = (e) => {
   if (!down || down.id !== e.pointerId) return;
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6)
     clearTimeout(pressTimer);
+  if (mode === "place") return;
   if (mode && toy) {
     toy.x = e.clientX;
     toy.y = e.clientY;
@@ -399,16 +536,21 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = canvas.onpointercancel = (e) => {
   clearTimeout(pressTimer);
   if (!down || down.id !== e.pointerId) return;
-  if (held) {
-    landing = clamp((held.y - 115 * z) / (floor - 115 * z));
-    m.touch("drop", unit(held.x));
+  if (mode === "place") {
+    if (e.type === "pointerup") placeAt(e.clientX, e.clientY);
+    select(mode);
+  } else if (held) {
+    m.touch("drop", m.s.x);
   } else if (mode) {
     select(mode);
   } else if (!down.pet) {
     const hit = (o, r, dy) =>
       o &&
       Math.abs(px(o.x) - e.clientX) < r * z &&
-      Math.abs(base(o) - dy * z - e.clientY) < r * z;
+      Math.abs(
+        (o === world.item ? propCenter(o) : base(o) - dy * z) - e.clientY,
+      ) <
+        r * z;
     if (!down.hit && m.a !== "sleep" && hit(world.event, 29, 15))
       world.react(m, world.event, true);
     else if (!down.hit && m.a !== "sleep" && hit(world.item, 64, 40))
@@ -423,7 +565,63 @@ for (let k of ["toy", "bug"])
     if (settings.visible) select(k);
     panel.close();
   };
+for (const [kind, label] of Object.entries({
+  box: "Box",
+  bag: "Paper bag",
+  bed: "Bed",
+  blanket: "Blanket",
+  cushion: "Cushion",
+  post: "Scratching post",
+  platform: "Climbing tree",
+  tunnel: "Tunnel",
+  plant: "Plant",
+  shelf: "Shelf",
+}))
+  $("#piece").add(new Option(label, kind));
+$("#place").onclick = () => {
+  settings.visible = true;
+  save();
+  mode = "place";
+  panel.close();
+};
+$("#pin").onchange = (e) => {
+  if (!world.item) return;
+  pinPiece(e.target.checked ? world.item : null);
+  world.item.end = pinned ? Infinity : m.t + 35;
+};
+$("#clear").onclick = () => {
+  pinPiece(null);
+  stopActivity();
+  world.item = null;
+  world.change = 0;
+  settings.space = "compact";
+  resize();
+  save();
+  panel.close();
+};
+$("#feed").onclick = () => {
+  settings.visible = true;
+  pendingTreat = true;
+  mode = "";
+  panel.close();
+  save();
+};
+$("#fly").onclick = () => {
+  settings.visible = true;
+  stopActivity();
+  world.spawn(m, "butterfly");
+  const butterfly = world.event;
+  Object.assign(butterfly, trajectory(butterfly, 0), { age: 0, alpha: 0 });
+  world.react(m, butterfly, true);
+  world.next = m.t + 32;
+  panel.close();
+  save();
+};
 function openSettings() {
+  $("#pin").checked = !!pinned;
+  $("#pin").disabled = !world.item;
+  if (world.item) $("#piece").value = world.item.kind;
+
   $("#coat").selectedIndex = m.s.coat;
   for (let k in settings) {
     let el = $("#" + k),
@@ -432,6 +630,7 @@ function openSettings() {
     el.onchange = () => {
       settings[k] =
         prop === "checked" ? el.checked : k === "space" ? el.value : +el.value;
+      if (k === "space") world.change = 0;
       resize();
       save();
       if (k === "visible" && !settings.visible && mode) select(mode);
@@ -487,6 +686,7 @@ window.importCat = (raw) => {
         return;
     } else other = merge(m.data, other);
     m = new Mind(other, device);
+    motion.reset();
     world = new World();
     resize();
     save();
@@ -538,6 +738,8 @@ window.widgetState = () => {
     settings.space,
     world.item?.kind || "",
     m.nap,
+    pinned?.kind || "",
+    pinned?.x ?? 0.5,
   ];
 };
 if (mobile && mobile.called && mobile.called()) m.touch("tap", m.s.x);

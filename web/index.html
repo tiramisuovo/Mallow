@@ -60,6 +60,22 @@
     dialog::backdrop {
       background: transparent;
     }
+    details {
+      margin: 14px 0;
+      padding: 10px 0;
+      border-block: 1px solid #decab7;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    #piece {
+      max-width: 62%;
+    }
     h2 {
       margin: 0;
     }
@@ -94,7 +110,22 @@
         <option value="large">Large</option>
       </select></label
     >
-    <p><button id="toy">Yarn</button> <button id="bug">Moth</button></p>
+    <p>
+      <button id="toy">Yarn</button> <button id="bug">Moth</button>
+      <button id="fly">Butterfly</button>
+    </p>
+    <button id="feed">Offer a treat</button>
+    <details>
+      <summary>Furniture</summary>
+      <p>
+        Choose a piece, then tap a free spot. Furniture rests on the ground.
+        Shelves hang where you tap.
+      </p>
+      <select id="piece" aria-label="Furniture"></select>
+      <button id="place">Place</button>
+      <label>Keep on screen<input id="pin" type="checkbox" /></label>
+      <button id="clear">Clear furniture</button>
+    </details>
     <p>
       Tap nearby to call. Stroke across the fur, or hold still for a moment and
       drag to lift.
@@ -124,6 +155,7 @@
   </dialog>
   <script src="mind.js"></script>
   <script src="cat.js"></script>
+  <script src="physics.js"></script>
   <script src="world.js"></script>
   <script src="objects.js"></script>
 

@@ -40,7 +40,7 @@ public class Widget extends AppWidgetProvider {
         w=Math.max(1,w);h=Math.max(1,h);
         Route route=new Route(now/1800000,Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
             state.optDouble(3,.5),state.optDouble(6,.5),action,w,h,state.optInt(1,100),
-            state.optString(7,"auto"),state.optString(8),state.optString(9));
+            state.optString(7,"auto"),state.optString(8),state.optString(9),state.optString(10),state.optDouble(11,.5));
         String pkg=c.getPackageName();
         int layout=route.resting?R.layout.resting:state.optInt(5,30)==15?R.layout.quiet:R.layout.active;
         RemoteViews root=new RemoteViews(pkg,layout);
@@ -64,7 +64,14 @@ public class Widget extends AppWidgetProvider {
                 double x=(u-.16)*2, y=.4+.13*Math.sin(10*x);
                 if(kind.equals("bubble"))y=1-x;
                 if(kind.equals("leaf")||kind.equals("feather")||kind.equals("season"))y=x;
-                if(kind.equals("yarn")||kind.equals("ladybug"))y=.75;
+                if(kind.equals("butterfly")){
+                    x=Route.bound(f.x+(f.sprite.startsWith("r")?.16:-.16)+.05*Math.sin(j*.8));
+                    y=.39+.26*Math.sin(j*.29)+.05*Math.cos(j*.76);
+                }
+                if(kind.equals("yarn")||kind.equals("ladybug")||kind.equals("mouse")||kind.equals("cup")){
+                    y=1;
+                    if(!route.item.isEmpty())x=route.baseX>.5?x*.24:1-x*.24;
+                }
                 if(kind.equals("mouse"))x=Route.bound(x+.13*Math.sin(22*x));
                 if(kind.equals("cup"))x=.38;
                 layer(c,child,R.id.visitor,"prop_"+kind+(j%4),x,y,w,h,route.width*.48,density);

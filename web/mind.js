@@ -21,7 +21,7 @@ function fresh() {
   };
 }
 const actions =
-  "sit walk run groom sleep stretch yawn sniff zoom hunt play seek avoid swat blink roll held watch stalk startle pounce knead scratch climb hide peek tail".split(
+  "sit walk run groom sleep stretch yawn sniff zoom hunt play seek avoid swat blink roll held watch stalk startle pounce knead scratch climb hide peek tail eat".split(
     " ",
   );
 function validate(d) {
@@ -343,7 +343,8 @@ class Mind {
     s.x = clamp(s.x + this.speed * dt);
     if (Math.abs(delta) < 0.025) {
       if (a === "zoom") this.goal = s.x > 0.5 ? 0.04 : 0.96;
-      if (a === "walk" || a === "run") this.left = Math.min(this.left, 0.5);
+      if (a === "walk" || (a === "run" && !this.tracking?.pursue))
+        this.left = Math.min(this.left, 0.5);
       if (a === "play" && this.age > 0.4)
         this.sequence(["pounce", 0.68, this.goal], ["swat", 0.66]);
     }

@@ -218,6 +218,22 @@ function prop(g, k, x, y, z, t, layer = false, alpha = 1, angle = 0, load = 0) {
         p("M-61 -27 Q0 1 61 -27", null, cream, 3);
       }
       break;
+    case "dish":
+      dot(0, -1, 18, 2, "#633d3333");
+      p("M-17 -10 Q-15 -1 -10 0 H10 Q15 -1 17 -10Z", sage, pine);
+      dot(0, -10, 17, 4, cream, pine);
+      dot(0, -10, 14, 2.6, "#a47b56");
+      for (let j = 0; j < Math.ceil(7 * load); j++)
+        dot(
+          ((j * 7) % 20) - 10,
+          -11 - (j % 3) * 1.6,
+          2.8,
+          2.3,
+          j % 2 ? "#df995b" : "#b46742",
+          cocoa,
+        );
+      p("M0 -2 Q-8 -8 0 -6 Q8 -8 0 -2", cream);
+      break;
     case "butterfly":
       for (let i of [-1, 1]) {
         g.save();

@@ -11,6 +11,7 @@ jobs:
       - run: npm ci
       - run: node mind.test.js
       - run: node world.test.js
+      - run: node physics.test.js
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with:

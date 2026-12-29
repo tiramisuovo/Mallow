@@ -33,6 +33,7 @@ class Cat {
       stretch = act("stretch"),
       held = act("held"),
       sniff = act("sniff"),
+      eat = act("eat"),
       groom = act("groom"),
       happy = act("blink"),
       angry = mix("wary", m.s.anger > 0.66 || a === "startle"),
@@ -40,7 +41,10 @@ class Cat {
       scratch = act("scratch"),
       knead = act("knead"),
       tilt = act("watch"),
-      swat = act("swat"),
+      swat = mix(
+        "swat",
+        a === "swat" || (!!m.tracking?.pursue && m.air > 0.65),
+      ),
       pounce = act("pounce"),
       stalk = act("stalk"),
       chase = act("tail"),
@@ -100,7 +104,13 @@ class Cat {
     g.translate(x, y);
     g.scale(z * m.face, z);
     g.lineCap = g.lineJoin = "round";
-    oval(0, 0, 43, 2.7, "rgba(65,36,24," + 0.105 * (1 - held) + ")");
+    oval(
+      0,
+      0,
+      43,
+      2.7,
+      "rgba(65,36,24," + 0.105 * (1 - held) * (1 - (m.air || 0)) + ")",
+    );
     const arc = sin(PI * clamp(m.age / 0.68)) * pounce;
     g.translate(
       0,
@@ -124,6 +134,7 @@ class Cat {
         15 * sleep * (1 - back) +
         14 * stretch +
         6 * sniff +
+        12 * eat +
         10 * stalk -
         9 * scratch +
         bob,
@@ -355,7 +366,8 @@ class Cat {
       g.restore();
     }
     // Soft throat and cheek line
-    const hx = front + 10 - 5 * sit - 10 * curl + sniff * 6 - 4 * chase,
+    const hx =
+        front + 10 - 5 * sit - 10 * curl + sniff * 6 + eat * 10 - 4 * chase,
       hy =
         s -
         17 +
@@ -363,6 +375,7 @@ class Cat {
         24 * back +
         7 * stretch +
         8 * sniff +
+        eat * (11 + 2.2 * sin(t * 7)) +
         groom * (6 + 2 * sin(t * 7)) +
         breath -
         4 * peek;
@@ -385,6 +398,8 @@ class Cat {
     g.rotate(
       0.035 * sin(t * 1.55) +
         0.28 * sniff +
+        0.36 * eat -
+        (m.look || 0) * 0.32 +
         0.29 * groom -
         0.2 * happy -
         0.23 * yawn +
@@ -498,6 +513,7 @@ class Cat {
         1 + 4 * yawn * sin(PI * clamp(m.age / (m.age + m.left))),
         ink,
       );
+    if (eat > 0.4 && sin(t * 7) > 0.2) oval(0, 14, 1.7, 2, "#ef9291");
     if (groom > 0.2) oval(0, 14, 1.9, 2.4 + sin(t * 7), "#ef9291");
     g.restore();
   }

@@ -23,26 +23,39 @@ final class Route {
         this(slot,hour,start,play,action,320,410,100,"auto","","");
     }
     Route(long slot,int hour,double start,double play,String action,int w,int h,int size,String mode,String preferred,String nap){
+        this(slot,hour,start,play,action,w,h,size,mode,preferred,nap,"",.5);
+    }
+    Route(long slot,int hour,double start,double play,String action,int w,int h,int size,String mode,String preferred,String nap,String pinned,double position){
         Random r=new Random(slot*21773L);
         boolean sleeping=action.equals("sleep") || ((hour<6||hour>=22)&&r.nextDouble()<.82);
         resting=sleeping || r.nextDouble()>.46+.38*play;
-        width=(int)Math.min(Math.min(w,h*4./3),1.48*size);
+        boolean room=!mode.equals("compact")&&(mode.equals("large")||w>=250&&h>=300);
+        width=(int)Math.min(Math.min(room?w*.41:w,room?h*.6:h*4./3),1.48*size);
         height=width*3/4;
         boolean large=!mode.equals("compact")&&Math.min(w,h)>=width*1.52&&
             (mode.equals("large")||w>=250&&h>=300);
         String chosen=props.contains(preferred)&&r.nextDouble()<.45?preferred:props.get(r.nextInt(props.size()));
         if(resting)chosen=Arrays.asList("bed","cushion","blanket").get(r.nextInt(3));
-        item=large?chosen:"";
+        boolean fixed=large&&props.contains(pinned);
+        item=large?(fixed?pinned:chosen):"";
         visitor=!sleeping&&r.nextDouble()<(large?.62:.25)?visitors[(int)(Math.pow(r.nextDouble(),1.65)*visitors.length)]:"";
         double x=Math.max(.03,Math.min(.97,start));
         double end=x>.5?.04+.1*r.nextDouble():.86+.1*r.nextDouble();
-        double y=.15+.72*r.nextDouble();
-        baseX=resting?x:end;
-        boolean elevated=item.equals("platform")||item.equals("shelf");
-        baseY=elevated?.94:Math.min(.94,y+.14);
-        double lift=item.equals("platform")?109:item.equals("shelf")?73:item.equals("bed")?14:
-            item.equals("blanket")||item.equals("cushion")?18:0;
-        double dest=bound(baseY-lift*width/170/Math.max(1,h-height));
+
+        baseX=fixed?bound(position):resting?x:end;
+        baseY=1;
+        boolean wall=item.equals("post")||item.equals("plant");
+        if(!item.isEmpty()){
+            end=baseX;
+            x=baseX>.5?.01:.99;
+        }
+        double sx=width/170./Math.max(1,w-width),sy=width/170./Math.max(1,h-height);
+        if(wall)end=bound(baseX+Math.signum(x-baseX)*sx*(item.equals("post")?59:80));
+        double lift=item.equals("platform")?111:item.equals("shelf")?73:item.equals("bed")?15:
+            item.equals("blanket")||item.equals("cushion")?19:0;
+        double rim=item.equals("box")||item.equals("bag")||item.equals("tunnel")?65:Math.max(36,lift);
+        double dest=bound(1-lift*sy);
+        if(resting&&!item.isEmpty())x=end;
         String dir=x>.5?"l":"r";
         if(resting){
             String sleep=Arrays.asList("side","back","curl").contains(nap)?nap:
@@ -54,19 +67,40 @@ final class Route {
             }
             return;
         }
-        if(item.equals("post")||item.equals("plant"))
-            end=bound(end+(x>end?1:-1)*width*.2/Math.max(1,w-width));
         boolean fast=r.nextDouble()<.22;
+        double startX=x;
+        boolean jump=!wall&&!item.isEmpty();
+        double approach=jump?bound(end+Math.signum(x-end)*Math.min(Math.abs(x-end),124*sx)):end;
+        // Traverse the footprint only while the paws are above the rim.
+        double clear=bound(1-(rim+6)*sy);
+        int rise=jump?(int)Math.ceil((1-clear)*38):0;
+        int cross=jump?(int)Math.ceil(Math.abs(end-approach)*23):0;
+        int land=jump?(int)Math.ceil((dest-clear)*38):0;
+        int walk=Math.max(6,(int)Math.ceil(Math.abs(x-approach)*22));
+        int framesPerLeg=walk+rise+cross+land;
         for(int leg=0;leg<2;leg++){
             String face=x<end?"r":"l";
-            for(int j=0;j<24;j++){
-                double u=j/23.;
-                double v=u;
-                if(elevated){
-                    double climb=Math.max(.45,Math.abs(dest-y)/.78);
-                    v=leg==0?Math.max(0,1-(1-u)/climb):Math.min(1,u/climb);
+            for(int j=0;j<=framesPerLeg;j++){
+                int tick=leg==0?j:framesPerLeg-j;
+                double fx,fy;
+                if(tick<=walk){fx=startX+(approach-startX)*tick/walk;fy=1;}
+                else if(tick<=walk+rise){
+                    double u=1-(tick-walk)/(double)rise;
+                    fx=approach;fy=clear+(1-clear)*u*u;
+                }else if(tick<=walk+rise+cross){
+                    double u=(tick-walk-rise)/(double)cross;
+                    fx=approach+((leg==0?end:x)-approach)*u;
+                    fy=clear-.045*Math.sin(Math.PI*u);
+                }else{
+                    double u=(tick-walk-rise-cross)/(double)land;
+                    fx=leg==0?end:x;
+                    fy=clear+(dest-clear)*u*u;
                 }
-                frames.add(new Frame(face+"_"+(fast?"run"+(j%6):"walk"+(j%8)),x+(end-x)*u,y+(dest-y)*v));
+                if(item.isEmpty()&&visitor.equals("butterfly")){
+                    double u=tick/(double)walk;
+                    fy=1-.22*Math.max(0,Math.sin(Math.PI*(u-.3)/.65));
+                }
+                frames.add(new Frame(face+"_"+(fast?"run"+(j%6):"walk"+(j%8)),bound(fx),bound(fy)));
             }
             for(int j=0;j<16;j++){
                 String pose=j<4?"sit0":j<12?"stretch"+(j/4%2):"blink0";
@@ -77,9 +111,9 @@ final class Route {
                     case "shelf":case "platform":case "plant":pose="watch"+j%3;break;
                     default:pose="groom"+j%4;
                 }
-                frames.add(new Frame(face+"_"+pose,end,dest));
+                frames.add(new Frame(face+"_"+pose,end,leg==0?dest:1));
             }
-            double tmp=x;x=end;end=tmp;tmp=y;y=dest;dest=tmp;
+            double tmp=x;x=end;end=tmp;
         }
     }
 }

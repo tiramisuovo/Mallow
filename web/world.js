@@ -96,7 +96,7 @@ class World {
     const keys = Object.keys(furnishings).filter((k) => k !== this.lastItem);
     kind ??= pick(keys, (k) => m.bias(k));
     this.lastItem = kind;
-    const at = m.s.x > 0.5 ? randomRange(0.12, 0.35) : randomRange(0.65, 0.88);
+    const at = m.s.x > 0.5 ? randomRange(0.01, 0.12) : randomRange(0.88, 0.99);
     this.item = {
       kind,
       x: at,
@@ -110,7 +110,8 @@ class World {
     const f = this.item;
     if (!f) return;
     const offset = ["post", "plant"].includes(f.kind)
-      ? ((f.x > 0.5 ? -1 : 1) * 33) / (env.span || 470)
+      ? ((m.s.x < f.x ? -1 : 1) * (f.kind === "post" ? 59 : 80)) /
+        (env.span || 470)
       : 0;
     f.goal = limitPosition(f.x + offset);
     m.visit = f;
@@ -152,12 +153,27 @@ class World {
     if (
       m.a === "sleep" ||
       m.a === "held" ||
+      m.a === "eat" ||
       m.visit ||
       (!force &&
         (m.queue.length ||
           ["blink", "roll", "play", "seek", "avoid", "swat"].includes(m.a)))
     )
       return;
+    if (
+      e.kind === "butterfly" &&
+      (force ||
+        (energy > 0.14 && anger < 0.7 && Math.random() < 0.54 + 0.45 * play))
+    ) {
+      e.pursue = true;
+      e.response = "chase";
+      m.tracking = e;
+      m.visit = null;
+      m.queue = [];
+      m.enter("watch", 1.5);
+      m.prefer("butterfly");
+      return;
+    }
     const response = force
       ? "chase"
       : pick(
@@ -193,9 +209,16 @@ class World {
   tick(m, env, dt) {
     const t = m.t;
     if (m.visit !== this.item) m.visit = null;
-    if (this.large && !this.item && t >= this.change) this.place(m);
+    if (
+      this.large &&
+      !this.item &&
+      t >= this.change &&
+      !["eat", "held"].includes(m.a)
+    )
+      this.place(m);
     const f = this.item;
     if (f) {
+      if (env.occupied) f.end = Math.max(f.end, t + 2);
       if (m.visit) {
         f.end = Math.max(f.end, t + 2);
         if (m.a !== "walk" && !f.rewarded) {
@@ -232,9 +255,29 @@ class World {
       return;
     }
     Object.assign(e, trajectory(e, u));
+    if (env.obstacle && ["mouse", "yarn", "cup", "ladybug"].includes(e.kind)) {
+      const o = env.obstacle;
+      // Ground-level visitors stay on one side of the obstacle and turn back.
+      e.side ??= m.s.x < o.f.x ? -1 : 1;
+      const room = e.side < 0 ? o.center : env.span - o.center;
+      const span = Math.max(0, room - o.gap + 22);
+      const distance = span * (1 - Math.abs(1 - 2 * e.x));
+      e.x = e.side < 0 ? distance / env.span : 1 - distance / env.span;
+    }
     e.age = t - e.born;
     e.alpha = limitPosition(Math.min(u, 1 - u) * 10);
     if (!e.seen && e.age > 0.8) this.react(m, e);
+    if (m.tracking === e && e.pursue) {
+      const dx = (e.x - m.s.x) * env.span;
+      if (Math.abs(dx) > 4) m.face = Math.sign(dx);
+      if (e.age > 1.25 && m.a === "watch")
+        m.enter("run", e.duration - e.age + 0.1, e.x);
+      if (m.a === "run")
+        m.goal = limitPosition(
+          e.x - (Math.sign(dx) * Math.min(Math.abs(dx), 22)) / env.span,
+        );
+      return;
+    }
     if (m.tracking === e) {
       if (["stalk", "walk", "run", "pounce"].includes(m.a)) m.goal = e.x;
       if (m.a === "watch") m.face = e.x > m.s.x ? 1 : -1;
@@ -257,8 +300,15 @@ function trajectory(e, u) {
     angle = 0;
   switch (k) {
     case "butterfly":
-      x = e.returns ? 0.5 - 0.48 * cos(PI * 2 * u) : u;
-      level += 0.16 * sin(t * 1.75) + 0.04 * cos(t * 4);
+      // Slow down at each turn and dip towards paw height between climbs.
+      const phase = 2 * PI * u,
+        progress = u - 0.047 * sin(3 * phase);
+      x =
+        0.05 +
+        0.9 * (e.returns ? 0.5 - 0.5 * cos(2 * PI * progress) : progress) +
+        0.024 * sin(3 * t + d);
+      level = 0.62 - 0.31 * cos(phase * 2) + 0.043 * sin(3.5 * t + d);
+      angle = 0.31 * sin(t * 2 + d) + 0.14 * cos(t * 4);
       break;
     case "ladybug":
       level += 0.025 * sin(12 * u);
