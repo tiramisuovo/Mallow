@@ -114,6 +114,8 @@ class Cat {
       2.7,
       "rgba(65,36,24," + 0.105 * (1 - held) * (1 - (m.air || 0)) + ")",
     );
+    const compression = m.compress || 0;
+    g.scale(1 + 0.045 * compression, 1 - 0.15 * compression);
     const arc = sin(PI * clamp(m.age / 0.68)) * pounce;
     g.translate(
       0,
@@ -121,7 +123,10 @@ class Cat {
     );
     g.translate(0, -20);
     g.rotate(
-      2.99 * back + 0.12 * held * sin(4 * t) + 0.16 * chase * sin(t * 9),
+      (m.pitch || 0) +
+        2.99 * back +
+        0.12 * held * sin(4 * t) +
+        0.16 * chase * sin(t * 9),
     );
     g.translate(0, 20);
     const h =
@@ -211,7 +216,8 @@ class Cat {
         (isFront ? 3 : 17) * sit +
         (isFront ? 5 : 12) * sleep +
         (isFront ? 21 : -21) * side +
-        held * 4 * alternating;
+        held * 4 * alternating +
+        (isFront ? 1 : -1) * (m.air || 0) * 10;
       let py =
         -4 -
         Math.max(0, cos(phase)) * move * 10 +

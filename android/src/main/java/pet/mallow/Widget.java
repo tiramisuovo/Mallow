@@ -70,9 +70,13 @@ public class Widget extends AppWidgetProvider {
         int inset=Math.min(52,Math.round(h*.065f));h-=inset;
         Route route=new Route(now/1800000,Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
             state.optDouble(3,.5),state.optDouble(6,.5),action,w,h,state.optInt(1,100),
-            state.optString(7,"auto"),state.optString(8),state.optString(9),state.optString(10),state.optDouble(11,.5));
+            state.optString(7,"auto"),state.optString(8),state.optString(9),state.optString(10),state.optDouble(11,.5),state.optDouble(14,1),state.optDouble(15,0));
         String pkg=c.getPackageName();
-        int layout=route.resting?R.layout.resting:state.optInt(5,30)==15?R.layout.quiet:R.layout.active;
+        double pace=state.optDouble(13,1);
+        boolean quiet=state.optInt(5,30)==15;
+        int layout=route.resting?R.layout.resting:quiet?
+            (pace<1?R.layout.quiet_slow:pace>1?R.layout.quiet_fast:R.layout.quiet):
+            (pace<1?R.layout.active_slow:pace>1?R.layout.active_fast:R.layout.active);
         RemoteViews root=new RemoteViews(pkg,layout);
         root.setOnClickPendingIntent(R.id.frames,visit);
         root.removeAllViews(R.id.frames);
@@ -95,9 +99,17 @@ public class Widget extends AppWidgetProvider {
                     layer(c,child,R.id.rim,base+1,route.baseX,route.baseY,w,h,route.width,density,inset);
             }
             double u=(double)j/route.frames.size();
-            double seconds=route.frames.size()*(route.resting?1.35:state.optInt(5,30)==15?.34:.18);
+            double seconds=route.frames.size()*(route.resting?1.35:(quiet?.34:.18)/pace);
             double length=route.visitor.equals("leaf")?Math.min(.6,5/seconds):route.visitor.equals("butterfly")?.76:.5;
-            if(!route.visitor.isEmpty()&&u>.12&&u<.12+length){
+            if(route.visitor.equals("mouse")){
+                // Lead the outbound run on the floor and disappear before the jump.
+                if(u<.5 && f.y==1 && f.sprite.contains("_run")){
+                    double sign=f.sprite.startsWith("r")?1:-1;
+                    double lead=route.width*(.37+.03*Math.sin(j));
+                    double mouse=Route.bound(((w-route.width)*f.x+.26*route.width+sign*lead)/Math.max(1,w-.48*route.width));
+                    layer(c,child,R.id.visitor,"prop_mouse"+(j%4),mouse,1,w,h,route.width*.48,density,inset);
+                }
+            }else if(!route.visitor.isEmpty()&&u>.12&&u<.12+length){
                 String kind=route.visitor;
                 double x=(u-.12)/length, y=.4+.13*Math.sin(10*x);
                 if(kind.equals("bubble"))y=1-x;
@@ -111,7 +123,7 @@ public class Widget extends AppWidgetProvider {
                     if(!route.item.isEmpty())x=route.baseX>.5?x*.24:1-x*.24;
                 }
                 if(kind.equals("leaf"))x=.5+.21*Math.sin(12*x);
-                if(kind.equals("mouse"))x=Route.bound(x+.13*Math.sin(22*x));
+
                 if(kind.equals("cup"))x=.38;
                 layer(c,child,R.id.visitor,"prop_"+kind+(j%4),x,y,w,h,route.width*.48,density,inset);
             }

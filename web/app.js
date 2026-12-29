@@ -10,6 +10,8 @@ const settings = {
   space: "auto",
   size: 100,
   fps: 30,
+  pace: 1,
+  activity: 1,
   visible: true,
   follow: false,
   sound: false,
@@ -146,6 +148,7 @@ function stopActivity() {
 function placeAt(clientX, clientY) {
   settings.space = "large";
   const kind = $("#piece").value;
+  const relocating = world.item?.kind === kind;
   stopActivity();
   world.item = null;
   pinPiece(null);
@@ -155,6 +158,17 @@ function placeAt(clientX, clientY) {
     $("#status").textContent = "Make the window larger to place furniture.";
     return;
   }
+  world.place(m, kind);
+  positionPiece(world.item, clientX, clientY);
+  world.item.tryAt = m.t + 1;
+  pinPiece(world.item);
+  save();
+  if (relocating) return;
+  if (kind === "window") weatherPlaced();
+  else weatherStopped();
+}
+function positionPiece(f, clientX, clientY) {
+  const kind = f.kind;
   const span = (W - 156 * z) / z;
   let pos = unit(clientX);
   const clearance = shapes[kind][2] + 2;
@@ -167,20 +181,15 @@ function placeAt(clientX, clientY) {
       side *= -1;
     pos = clamp(m.s.x + (side * clearance) / span);
   }
-  world.place(m, kind);
-  Object.assign(world.item, {
+  Object.assign(f, {
     x: pos,
     end: Infinity,
-    tryAt: m.t + 1,
+    tryAt: m.t + 6,
     height:
       kind === "shelf"
         ? clamp((floor - clientY) / z, 73, floor / z - 150)
         : undefined,
   });
-  pinPiece(world.item);
-  save();
-  if (kind === "window") weatherPlaced();
-  else weatherStopped();
 }
 function offerTreat() {
   pendingTreat = false;
@@ -278,10 +287,13 @@ function frame(now) {
     return;
   }
   env.world = world;
+  env.dragging = !!down?.piece;
+  env.pace = settings.pace;
+  env.activity = settings.activity;
   env.span = (W - 156 * z) / z;
   const old = m.s.x * env.span;
   env.obstacle = obstacle(world.item, env.span);
-  env.occupied = !!(motion.support || motion.flight);
+  env.occupied = !!(motion.support || motion.flight || down?.piece);
   m.step(dt, env);
   if (world.item && world.item.born === m.t && !pinned) {
     const f = world.item,
@@ -345,6 +357,8 @@ function frame(now) {
     if (!motion.flight) m.speed = 0;
   }
   m.air = motion.air;
+  m.pitch = motion.pitch;
+  m.compress = motion.compress;
   if (pendingTreat && !motion.flight && !motion.v && !held) {
     if (
       motion.support &&
@@ -503,6 +517,18 @@ canvas.onpointerdown = (e) => {
       Math.abs(e.clientX - x) < 64 * z &&
       Math.abs(e.clientY - y + 40 * z) < 50 * z,
   };
+  const f = world.item;
+  if (
+    !mode &&
+    !down.hit &&
+    f &&
+    Math.abs(e.clientX - px(f.x)) < 65 * z &&
+    Math.abs(e.clientY - propCenter(f)) < 58 * z
+  ) {
+    down.piece = f;
+    down.offsetX = e.clientX - px(f.x);
+    down.offsetY = e.clientY - (floor - (f.height ?? 73) * z);
+  }
   if (mode === "place") {
     clearTimeout(pressTimer);
     return;
@@ -528,6 +554,27 @@ canvas.onpointermove = (e) => {
     }
     return;
   }
+  if (
+    down.piece &&
+    down.piece === world.item &&
+    (down.moving || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6)
+  ) {
+    if (!down.moving) {
+      down.moving = true;
+      if (m.visit || motion.flight) stopActivity();
+      motion.support = motion.flight = null;
+      motion.v = 0;
+    }
+    if (motion.support === down.piece || motion.flight?.object === down.piece)
+      return;
+    positionPiece(
+      down.piece,
+      e.clientX - down.offsetX,
+      e.clientY - down.offsetY,
+    );
+    down.piece.tryAt = m.t + 8;
+    return;
+  }
   if (!down.hit) return;
   let d = Math.hypot(e.clientX - down.x, e.clientY - down.y);
   if (held || (!down.pet && d > 6 && m.t - down.time > 0.32)) {
@@ -545,7 +592,9 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = canvas.onpointercancel = (e) => {
   clearTimeout(pressTimer);
   if (!down || down.id !== e.pointerId) return;
-  if (mode === "place") {
+  if (down.moving) {
+    pinPiece(down.piece);
+  } else if (mode === "place") {
     if (e.type === "pointerup") placeAt(e.clientX, e.clientY);
     select(mode);
   } else if (held) {
@@ -588,6 +637,11 @@ for (const [kind, label] of Object.entries({
   window: "Weather window",
 }))
   $("#piece").add(new Option(label, kind));
+$("#movePiece").onclick = () => {
+  if (!world.item) return;
+  $("#piece").value = world.item.kind;
+  $("#place").click();
+};
 $("#place").onclick = () => {
   settings.visible = true;
   save();
@@ -618,6 +672,14 @@ $("#feed").onclick = () => {
   panel.close();
   save();
 };
+$("#mouseToy").onclick = () => {
+  settings.visible = true;
+  stopActivity();
+  world.spawn(m, "mouse");
+  world.next = m.t + 32;
+  panel.close();
+  save();
+};
 $("#fly").onclick = () => {
   settings.visible = true;
   stopActivity();
@@ -632,7 +694,7 @@ $("#fly").onclick = () => {
 function openSettings() {
   weatherControls();
   $("#pin").checked = !!pinned;
-  $("#pin").disabled = !world.item;
+  $("#pin").disabled = $("#movePiece").disabled = !world.item;
   if (world.item) $("#piece").value = world.item.kind;
 
   $("#coat").selectedIndex = m.s.coat;
@@ -786,6 +848,11 @@ window.widgetState = () => {
     pinned?.kind || "",
     pinned?.x ?? 0.5,
     hasWindow() ? weatherSnapshot() : null,
+    settings.pace,
+    settings.activity,
+    pinned?.kind === "shelf"
+      ? clamp(((pinned.height ?? 73) - 73) / Math.max(1, floor / z - 223))
+      : 0,
   ];
 };
 if (mobile && mobile.called && mobile.called()) m.touch("tap", m.s.x);

@@ -108,3 +108,42 @@ test("a day of autonomous choices respects compact mode, cooldowns and valid sav
   assert.equal(naps.size, 4);
   assert.equal(seen.size, Object.keys(encounters).length);
 });
+test("an unsolicited mouse triggers pursuit even at low playfulness", () => {
+  const { world, mind: m, env } = setup();
+  m.s.anger = 0.95;
+  m.enter("sit", 40);
+  world.spawn(m, "mouse");
+  m.step(0.05, env);
+  assert.equal(m.tracking, world.event);
+  assert.equal(m.a, "run");
+  assert.equal(world.event.pursue, true);
+});
+test("pace changes travel distance independently of activity", () => {
+  function travel(pace) {
+    const { mind: m, env } = setup();
+    delete env.world;
+    env.pace = pace;
+    m.s.x = 0.1;
+    m.enter("walk", 5, 0.9);
+    for (let i = 0; i < 20; i++) m.step(0.05, env);
+    return m.s.x;
+  }
+  assert.ok(travel(0.65) < travel(1) && travel(1) < travel(1.4));
+});
+test("relaxed activity extends quiet time without changing the clock", () => {
+  const duration = (activity) => {
+    const { mind, env } = setup();
+    env.activity = activity;
+    mind.enter("blink", 1);
+    const random = Math.random;
+    try {
+      Math.random = () => 0.001;
+      mind.choose(env);
+      assert.equal(mind.a, "sit");
+      return mind.left;
+    } finally {
+      Math.random = random;
+    }
+  };
+  assert.ok(duration(0.5) > duration(1) && duration(1) > duration(1.6));
+});

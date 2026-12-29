@@ -31,7 +31,7 @@ class Motion {
     this.flight = null;
     this.support = null;
     this.last = null;
-    this.air = 0;
+    this.air = this.pitch = this.compress = 0;
   }
   // Select the nearest free side. The destination must leave room for the entire cat.
   outside(o, from, span) {
@@ -51,7 +51,7 @@ class Motion {
       apex,
       rise,
       clear,
-      time: 0,
+      time: -0.13,
       duration: rise + fall,
       seat,
       object,
@@ -60,7 +60,8 @@ class Motion {
   }
   move(dt, old, want, span, o, ceiling, goal, edge = 0, held = null) {
     const prev = this.h;
-    this.air = 0;
+    this.air = this.pitch = 0;
+    this.compress *= Math.exp(-dt * 14);
     if (this.last !== o?.f) {
       this.flight = null;
       this.support = null;
@@ -81,20 +82,41 @@ class Motion {
       }
       return boundTo(x, span);
     }
+    // Start the spring before reaching the object. Use the extra space
+    // for forward travel while rising, without crossing the solid rim.
+    if (
+      o &&
+      !o.wall &&
+      !this.flight &&
+      !this.support &&
+      this.h === 0 &&
+      Math.abs(goal - o.center) < o.gap &&
+      Math.abs(old - o.center) > o.gap &&
+      Math.abs(want - o.center) < o.gap + 50 &&
+      Math.abs(want - o.center) < Math.abs(old - o.center)
+    ) {
+      this.launch(old, o.center, o.top, o.rim, o.f, o.f, ceiling);
+      this.flight.gate = this.outside(o, old, span);
+    }
     if (o && this.support === o.f && !this.flight) {
       this.h = o.top;
       const leaving =
         Math.abs(goal - o.center) > 21 && Math.abs(want - old) > 0.001;
       if (!leaving) return o.center;
+      const gate = this.outside(o, goal, span);
+      const follow =
+        Math.sign(gate - o.center) *
+        Math.min(60, Math.max(0, Math.abs(goal - o.center) - o.gap));
       this.launch(
         o.center,
-        this.outside(o, goal, span),
+        boundTo(gate + follow, span),
         0,
         o.rim,
         null,
         o.f,
         ceiling,
       );
+      this.flight.exit = gate;
     }
     if (
       !this.flight &&
@@ -129,18 +151,36 @@ class Motion {
     if (this.flight) {
       const j = this.flight;
       j.time += dt;
+      if (j.time < 0) {
+        this.compress = Math.sin((Math.PI * (j.time + 0.13)) / 0.13);
+        return j.x;
+      }
       if (j.time >= j.duration) {
         this.support = j.seat;
         this.h = j.seat ? o.top : 0;
         this.v = 0;
         this.flight = null;
+        this.compress = 0.85;
         return j.to;
       }
       const t = j.time - j.rise;
       this.h = j.apex - 800 * t * t;
       this.air = Math.sin((Math.PI * j.time) / j.duration);
+      this.pitch = 0.32 * this.air * Math.tanh(t * 7);
+      const start = j.gate ?? j.x;
+      if (j.gate != null && t < -j.clear) {
+        return j.x + ((start - j.x) * j.time) / (j.rise - j.clear);
+      }
+      if (j.exit != null && t > j.clear) {
+        return (
+          j.exit +
+          ((j.to - j.exit) * (t - j.clear)) / (j.duration - j.rise - j.clear)
+        );
+      }
       const u = boundTo(0.5 + t / (2 * Math.max(j.clear, 0.001)), 1);
-      return j.x + (j.to - j.x) * u * u * (3 - 2 * u);
+      return (
+        start + ((j.exit ?? j.to) - start) * u * (0.72 + 0.28 * u * (3 - 2 * u))
+      );
     }
     // Window tops are one-way perches. Leaving them or releasing a drag starts free fall.
     let ground = edge;
@@ -173,6 +213,7 @@ class Motion {
       this.v = 0;
     }
     if (this.v <= 0 && this.h <= ground) {
+      if (prev > ground + 1) this.compress = Math.min(1, -this.v / 600);
       this.h = ground;
       this.v = 0;
     }

@@ -73,7 +73,26 @@ test("butterfly release triggers a sustained chase with both high and low flight
     if (m.a === "run") run++;
   }
   assert.ok(
-    run > 95 && min < 0.4 && max > 0.69 && max < .79,
+    run > 95 && min < 0.4 && max > 0.69 && max < 0.79,
     JSON.stringify({ run, min, max }),
   );
+});
+test("spring compresses, rises forward, tucks and settles on the shelf", () => {
+  const motion = new Motion(),
+    o = obstacle({ kind: "shelf", height: 140, x: 0.5 }, 600);
+  let x = 130,
+    crouch = false,
+    forward = false,
+    rise = false,
+    fall = false;
+  for (let i = 0; i < 160 && !motion.support; i++) {
+    x = motion.move(1 / 60, x, x + 2, 600, o, 380, 300);
+    if (!motion.h && motion.compress > 0.4) crouch = true;
+    if (motion.h > 10 && motion.h < 130 && x > 131) forward = true;
+    if (motion.pitch < -0.05) rise = true;
+    if (motion.pitch > 0.05) fall = true;
+  }
+  assert.ok(crouch && forward && rise && fall);
+  assert.equal(motion.support, o.f);
+  assert.ok(motion.compress > 0);
 });

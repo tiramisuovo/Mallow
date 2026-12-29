@@ -113,7 +113,7 @@
     >
     <p>
       <button id="toy">Yarn</button> <button id="bug">Moth</button>
-      <button id="fly">Butterfly</button>
+      <button id="fly">Butterfly</button> <button id="mouseToy">Toy mouse</button>
     </p>
     <details id="weatherSettings" hidden>
       <summary>Window weather</summary>
@@ -130,10 +130,10 @@
       <summary>Furniture</summary>
       <p>
         Choose a piece, then tap a free spot. Furniture rests on the ground.
-        Shelves hang where you tap. Place a weather window to set your location.
+        Drag furniture to move it. Shelves can also move up and down. Place a weather window to set your location.
       </p>
       <select id="piece" aria-label="Furniture"></select>
-      <button id="place">Place</button>
+      <button id="place">Place</button> <button id="movePiece">Move</button>
       <label>Keep on screen<input id="pin" type="checkbox" /></label>
       <button id="clear">Clear furniture</button>
     </details>
@@ -148,9 +148,15 @@
         <option>Espresso</option>
       </select></label
     >
+    <label>Movement speed<select id="pace">
+      <option value="0.65">Slow</option><option value="1">Normal</option><option value="1.4">Fast</option>
+    </select></label>
+    <label>Activity<select id="activity">
+      <option value="0.5">Relaxed</option><option value="1">Normal</option><option value="1.6">Playful</option>
+    </select></label>
     <label>Size<input id="size" type="range" min="55" max="145" /></label>
     <label
-      >Motion<select id="fps">
+      >Frame rate<select id="fps">
         <option value="15">Quiet</option>
         <option value="30">Balanced</option>
         <option value="60">Smooth</option>

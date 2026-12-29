@@ -125,7 +125,11 @@ class World {
     m.tracking = null;
     const distance = Math.abs(f.goal - m.s.x);
     m.sequence(
-      ["walk", 2 + distance * Math.max(3, env.span / 80), f.goal],
+      [
+        "walk",
+        2 + distance * Math.max(3, env.span / (80 * (env.pace ?? 1))),
+        f.goal,
+      ],
       ["sniff", 1.4],
       ...furnishings[f.kind].map(([a, d]) => [a, d * randomRange(0.85, 1.23)]),
     );
@@ -135,7 +139,9 @@ class World {
   spawn(m, kind) {
     const keys = Object.keys(encounters);
     kind ??= pick(keys, (k) =>
-      this.cool[k] > m.t || this.last.includes(k)
+      this.cool[k] > m.t ||
+      this.last.includes(k) ||
+      (k === "mouse" && ["held", "sleep", "eat"].includes(m.a))
         ? 0
         : encounters[k][0] * m.bias(k),
     );
@@ -156,6 +162,17 @@ class World {
   react(m, e, force = false) {
     const [curious, , play] = m.data.traits,
       { energy, anger } = m.s;
+    if (e.kind === "mouse" && !force) {
+      if (["held", "sleep", "eat"].includes(m.a)) return;
+      e.seen = e.pursue = true;
+      e.response = "chase";
+      m.tracking = e;
+      m.visit = null;
+      m.queue = [];
+      m.prefer("mouse");
+      m.enter("run", e.duration - e.age + 0.1, e.x);
+      return;
+    }
     e.seen = true;
     if (
       m.a === "sleep" ||
@@ -237,6 +254,7 @@ class World {
         this.item = null;
         this.change = t + randomRange(20, 48);
       } else if (
+        !env.dragging &&
         t > f.tryAt &&
         !m.tracking &&
         !m.queue.length &&
@@ -246,12 +264,13 @@ class World {
         else f.tryAt = t + 12;
       }
     }
-    if (!this.event && t > this.next) {
+    if (!env.dragging && !this.event && t > this.next) {
       this.spawn(m);
       this.next =
         t +
-        (this.large ? randomRange(38, 78) : randomRange(65, 125)) *
-          (1.25 - m.data.traits[2] * 0.45);
+        ((this.large ? randomRange(38, 78) : randomRange(65, 125)) *
+          (1.25 - m.data.traits[2] * 0.45)) /
+          (env.activity ?? 1);
     }
     const e = this.event;
     if (!e) return;
@@ -273,12 +292,20 @@ class World {
     }
     e.age = t - e.born;
     e.alpha = limitPosition(Math.min(u, 1 - u) * 10);
-    if (!e.seen && e.age > 0.8) this.react(m, e);
+    if (!e.seen && (e.kind === "mouse" || e.age > 0.8)) this.react(m, e);
     if (m.tracking === e && e.pursue) {
       const dx = (e.x - m.s.x) * env.span;
       if (Math.abs(dx) > 4) m.face = Math.sign(dx);
       if (e.age > 1.25 && m.a === "watch")
         m.enter("run", e.duration - e.age + 0.1, e.x);
+      if (e.kind === "mouse" && !e.hit && Math.abs(dx) < 32 && e.age > 0.45) {
+        e.hit = t;
+        m.sequence(
+          ["pounce", 0.48, e.x],
+          ["swat", 0.38],
+          ["run", Math.max(0.1, e.duration - e.age - 0.86), e.x],
+        );
+      }
       if (m.a === "run")
         m.goal = limitPosition(
           e.x - (Math.sign(dx) * Math.min(Math.abs(dx), 22)) / env.span,

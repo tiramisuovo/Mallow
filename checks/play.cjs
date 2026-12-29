@@ -34,15 +34,29 @@ const fs = require("node:fs");
         await p.waitForSelector("dialog[open]", { timeout: 2000 });
       };
       await menu();
+      await p.selectOption("#pace", "1.4");
+      await p.selectOption("#activity", "0.5");
       await p.click("summary:visible");
       await p.selectOption("#piece", "shelf");
       await p.click("#place");
       await p.mouse.click(520, 275);
       assert.equal(await p.evaluate(() => world.item.kind), "shelf");
+      const before = await p.evaluate(() => pinned);
+      await p.mouse.move(520, 275);
+      await p.mouse.down();
+      await p.mouse.move(560, 210, { steps: 6 });
+      await p.mouse.up();
+      const after = await p.evaluate(() => pinned);
+      assert.ok(after.x > before.x && after.height > before.height);
       await p.reload();
       await p.waitForFunction(() => Number.isFinite(x));
       assert.equal(await p.evaluate(() => world.item.kind), "shelf");
-      await p.mouse.click(520, 275);
+      assert.deepEqual(await p.evaluate(() => pinned), after);
+      assert.deepEqual(
+        await p.evaluate(() => widgetState().slice(13, 15)),
+        [1.4, 0.5],
+      );
+      await p.mouse.click(560, 210);
       const result = await p.evaluate(() => {
         let airborne = false;
         for (let i = 0; i < 150; i++) {
@@ -99,6 +113,14 @@ const fs = require("node:fs");
           chase.max < 0.79 &&
           chase.cleared,
         JSON.stringify(chase),
+      );
+      await menu();
+      await p.click("#mouseToy");
+      await p.evaluate(() => frame(last + 50));
+      await p.waitForFunction(
+        () => m.tracking?.kind === "mouse" && m.tracking.pursue,
+        null,
+        { timeout: 3000 },
       );
       assert.deepEqual(errors, []);
       console.log(desktop ? "Desktop" : "Android", result, meal, chase);

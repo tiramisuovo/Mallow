@@ -26,9 +26,12 @@ final class Route {
         this(slot,hour,start,play,action,w,h,size,mode,preferred,nap,"",.5);
     }
     Route(long slot,int hour,double start,double play,String action,int w,int h,int size,String mode,String preferred,String nap,String pinned,double position){
+        this(slot,hour,start,play,action,w,h,size,mode,preferred,nap,pinned,position,1,0);
+    }
+    Route(long slot,int hour,double start,double play,String action,int w,int h,int size,String mode,String preferred,String nap,String pinned,double position,double activity,double shelfLevel){
         Random r=new Random(slot*21773L);
         boolean sleeping=action.equals("sleep") || ((hour<6||hour>=22)&&r.nextDouble()<.82);
-        resting=sleeping || r.nextDouble()>.24+.28*play;
+        resting=sleeping || r.nextDouble()>(.24+.28*play)*activity;
         boolean room=!mode.equals("compact")&&(mode.equals("large")||w>=250&&h>=300);
         width=(int)Math.min(Math.min(room?w*.41:w,room?h*.6:h*4./3),1.48*size);
         height=width*3/4;
@@ -38,20 +41,23 @@ final class Route {
         if(resting)chosen=Arrays.asList("bed","cushion","blanket").get(r.nextInt(3));
         boolean fixed=large&&(props.contains(pinned)||pinned.equals("window"));
         item=large?(fixed?pinned:chosen):"";
-        visitor=!sleeping&&r.nextDouble()<(large?.38:.16)?visitors[(int)(Math.pow(r.nextDouble(),1.65)*visitors.length)]:"";
+        String event=!sleeping&&r.nextDouble()<(large?.38:.16)*activity?visitors[(int)(Math.pow(r.nextDouble(),1.65)*visitors.length)]:"";
+        visitor=resting&&event.equals("mouse")?"":event;
         double x=Math.max(.03,Math.min(.97,start));
         double end=x>.5?.04+.1*r.nextDouble():.86+.1*r.nextDouble();
 
         baseX=fixed?bound(position):resting?x:end;
-        baseY=1;
+
         boolean wall=item.equals("post")||item.equals("plant");
         if(!item.isEmpty()){
             end=baseX;
             x=baseX>.5?.01:.99;
         }
         double sx=width/170./Math.max(1,w-width),sy=width/170./Math.max(1,h-height);
+        double extra=fixed&&item.equals("shelf")?bound(shelfLevel)*Math.max(0,.92/sy-73):0;
+        baseY=bound(1-extra*sy);
         if(wall)end=bound(baseX+Math.signum(x-baseX)*sx*(item.equals("post")?59:80));
-        double lift=item.equals("window")?13:item.equals("platform")?111:item.equals("shelf")?73:item.equals("bed")?15:
+        double lift=item.equals("window")?13:item.equals("platform")?111:item.equals("shelf")?73+extra:item.equals("bed")?15:
             item.equals("blanket")||item.equals("cushion")?19:0;
         double rim=item.equals("box")||item.equals("bag")||item.equals("tunnel")?65:Math.max(36,lift);
         double dest=bound(1-lift*sy);
@@ -67,7 +73,7 @@ final class Route {
             }
             return;
         }
-        boolean fast=r.nextDouble()<.12;
+        boolean fast=visitor.equals("mouse")||r.nextDouble()<.12;
         double startX=x;
         boolean jump=!wall&&!item.isEmpty();
         double approach=jump?bound(end+Math.signum(x-end)*Math.min(Math.abs(x-end),124*sx)):end;
@@ -90,7 +96,7 @@ final class Route {
                 }else if(tick<=walk+rise+cross){
                     double u=(tick-walk-rise)/(double)cross;
                     fx=approach+((leg==0?end:x)-approach)*u;
-                    fy=clear-.045*Math.sin(Math.PI*u);
+                    fy=clear-.04*4*u*(1-u);
                 }else{
                     double u=(tick-walk-rise-cross)/(double)land;
                     fx=leg==0?end:x;

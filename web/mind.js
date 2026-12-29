@@ -277,6 +277,12 @@ class Mind {
     ];
     for (const opt of options) {
       if (opt[0] === "walk" || opt[0] === "seek") opt[1] *= 0.7;
+      if (["walk", "run", "zoom", "hunt", "tail", "seek"].includes(opt[0]))
+        opt[1] *= env.activity ?? 1;
+      if (["sit", "watch"].includes(opt[0])) {
+        opt[2] /= env.activity ?? 1;
+        opt[3] /= env.activity ?? 1;
+      }
       if (this.cool[opt[0]] > this.t) opt[1] = 0;
       else if (this.recent.includes(opt[0])) opt[1] *= 0.29;
     }
@@ -321,7 +327,7 @@ class Mind {
       fast ? 1.25 : 0.36,
       (fast ? 420 : 85) / (env.span || 470),
     );
-    let v = clamp(delta * 4, -limit, limit);
+    let v = clamp(delta * 4, -limit, limit) * (env.pace ?? 1);
     if (
       ![
         "zoom",
