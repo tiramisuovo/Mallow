@@ -148,3 +148,64 @@ app.whenReady().then(() => {
 });
 app.on("before-quit", () => watch?.kill());
 app.on("window-all-closed", () => app.quit());
+
+// Only the local page can request weather, and the destinations are fixed.
+ipcMain.handle("weather", async (event, op, value) => {
+  if (
+    !win ||
+    event.sender !== win.webContents ||
+    event.senderFrame !== win.webContents.mainFrame
+  )
+    throw Error("Invalid page");
+  if (op === "locate") {
+    return new Promise((resolve, reject) => {
+      const script = `Add-Type -AssemblyName System.Device
+$geo = New-Object System.Device.Location.GeoCoordinateWatcher
+try {
+ if ($geo.TryStart($false,[TimeSpan]::FromSeconds(10))) {
+  $p = $geo.Position.Location
+  if (!$p.IsUnknown) { @{latitude=[Math]::Round($p.Latitude,1);longitude=[Math]::Round($p.Longitude,1)} | ConvertTo-Json -Compress }
+ }
+} finally { $geo.Stop(); $geo.Dispose() }`;
+      require("node:child_process").execFile(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-Command", script],
+        { windowsHide: true, timeout: 14000 },
+        (err, stdout) => {
+          try {
+            if (err) throw err;
+            resolve(JSON.parse(stdout));
+          } catch {
+            reject(Error("Location unavailable"));
+          }
+        },
+      );
+    });
+  }
+  let url;
+  if (op === "search" && typeof value === "string" && value.length <= 70) {
+    url =
+      "https://geocoding-api.open-meteo.com/v1/search?name=" +
+      encodeURIComponent(value) +
+      "&count=5";
+  } else if (
+    op === "current" &&
+    Number.isFinite(value?.lat) &&
+    Number.isFinite(value?.lon) &&
+    Math.abs(value.lat) <= 90 &&
+    Math.abs(value.lon) <= 180
+  ) {
+    url =
+      "https://api.open-meteo.com/v1/forecast?latitude=" +
+      value.lat.toFixed(1) +
+      "&longitude=" +
+      value.lon.toFixed(1) +
+      "&current=weather_code,is_day,temperature_2m";
+  } else throw Error("Invalid weather request");
+  const res = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(9500),
+  });
+  if (!res.ok) throw Error("Weather offline");
+  return res.json();
+});

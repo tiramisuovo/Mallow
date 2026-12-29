@@ -9,6 +9,34 @@ import java.util.Calendar;
 import org.json.JSONArray;
 
 public class Widget extends AppWidgetProvider {
+    // Widgets use the last user-approved area, never background location.
+    public void onReceive(Context c,Intent intent){
+        super.onReceive(c,intent);
+        if(!AppWidgetManager.ACTION_APPWIDGET_UPDATE.equals(intent.getAction()))return;
+        SharedPreferences prefs=c.getSharedPreferences("cat",Context.MODE_PRIVATE);
+        String raw=prefs.getString("state","[]");
+        try{
+            JSONArray snapshot=new JSONArray(raw);
+            org.json.JSONObject weather=snapshot.optJSONObject(12);
+            if(weather==null||!"window".equals(snapshot.optString(10))||!snapshot.optBoolean(2)
+                ||System.currentTimeMillis()-weather.optLong("time")<1750000)return;
+            double lat=weather.getDouble("lat"),lon=weather.getDouble("lon");
+            PendingResult pending=goAsync();
+            new Thread(()->{
+                try {
+                    org.json.JSONObject current=Weather.now(lat,lon).getJSONObject("current");
+                    if(!raw.equals(prefs.getString("state","")))return;
+                    weather.put("kind",Weather.kind(current.getInt("weather_code")));
+                    weather.put("night",current.getInt("is_day")==0);
+                    weather.put("time",System.currentTimeMillis());
+                    prefs.edit().putString("state",snapshot.toString()).apply();
+                    refresh(c);
+                }catch(Exception ignored){
+                    // Retain a recent observation if the device is offline.
+                }finally{pending.finish();}
+            }).start();
+        }catch(Exception ignored){}
+    }
     public void onUpdate(Context c, AppWidgetManager manager, int[] ids) {
         for(int id:ids) update(c,manager,id,manager.getAppWidgetOptions(id));
     }
@@ -38,6 +66,8 @@ public class Widget extends AppWidgetProvider {
     }
     private static RemoteViews render(Context c,JSONArray state,long now,String action,PendingIntent visit,int w,int h){
         w=Math.max(1,w);h=Math.max(1,h);
+        // Leave a small consistent strip of wallpaper below the paws.
+        int inset=Math.min(52,Math.round(h*.065f));h-=inset;
         Route route=new Route(now/1800000,Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
             state.optDouble(3,.5),state.optDouble(6,.5),action,w,h,state.optInt(1,100),
             state.optString(7,"auto"),state.optString(8),state.optString(9),state.optString(10),state.optDouble(11,.5));
@@ -48,33 +78,42 @@ public class Widget extends AppWidgetProvider {
         root.removeAllViews(R.id.frames);
         if(!state.optBoolean(2,true))return root;
         double density=c.getResources().getDisplayMetrics().density;
+        String backdrop="prop_"+route.item+0;
+        org.json.JSONObject weather=state.optJSONObject(12);
+        if(route.item.equals("window")&&weather!=null&&System.currentTimeMillis()-weather.optLong("time")<10800000){
+            String kind=weather.optString("kind","neutral");
+            if(!kind.equals("neutral"))backdrop="sky_"+kind+(weather.optBoolean("night")?"_night":"_day");
+        }
         int j=0;
         for(Route.Frame f:route.frames){
             RemoteViews child=new RemoteViews(pkg,R.layout.pose);
-            layer(c,child,R.id.scene,"cat"+state.optInt(0,0)+f.sprite,f.x,f.y,w,h,route.width,density);
+            layer(c,child,R.id.scene,"cat"+state.optInt(0,0)+f.sprite,f.x,f.y,w,h,route.width,density,inset);
             if(!route.item.isEmpty()){
                 String base="prop_"+route.item;
-                layer(c,child,R.id.behind,base+0,route.baseX,route.baseY,w,h,route.width,density);
+                layer(c,child,R.id.behind,backdrop,route.baseX,route.baseY,w,h,route.width,density,inset);
                 if(java.util.Arrays.asList("box","bag","bed","tunnel").contains(route.item))
-                    layer(c,child,R.id.rim,base+1,route.baseX,route.baseY,w,h,route.width,density);
+                    layer(c,child,R.id.rim,base+1,route.baseX,route.baseY,w,h,route.width,density,inset);
             }
             double u=(double)j/route.frames.size();
-            if(!route.visitor.isEmpty()&&u>.16&&u<.66){
+            double seconds=route.frames.size()*(route.resting?1.35:state.optInt(5,30)==15?.34:.18);
+            double length=route.visitor.equals("leaf")?Math.min(.6,5/seconds):route.visitor.equals("butterfly")?.76:.5;
+            if(!route.visitor.isEmpty()&&u>.12&&u<.12+length){
                 String kind=route.visitor;
-                double x=(u-.16)*2, y=.4+.13*Math.sin(10*x);
+                double x=(u-.12)/length, y=.4+.13*Math.sin(10*x);
                 if(kind.equals("bubble"))y=1-x;
                 if(kind.equals("leaf")||kind.equals("feather")||kind.equals("season"))y=x;
                 if(kind.equals("butterfly")){
-                    x=Route.bound(f.x+(f.sprite.startsWith("r")?.16:-.16)+.05*Math.sin(j*.8));
-                    y=.39+.26*Math.sin(j*.29)+.05*Math.cos(j*.76);
+                    y=.42-.16*Math.cos(x*10)+.035*Math.sin(x*23);
+                    x=.5-.42*Math.cos(2*Math.PI*x);
                 }
                 if(kind.equals("yarn")||kind.equals("ladybug")||kind.equals("mouse")||kind.equals("cup")){
                     y=1;
                     if(!route.item.isEmpty())x=route.baseX>.5?x*.24:1-x*.24;
                 }
+                if(kind.equals("leaf"))x=.5+.21*Math.sin(12*x);
                 if(kind.equals("mouse"))x=Route.bound(x+.13*Math.sin(22*x));
                 if(kind.equals("cup"))x=.38;
-                layer(c,child,R.id.visitor,"prop_"+kind+(j%4),x,y,w,h,route.width*.48,density);
+                layer(c,child,R.id.visitor,"prop_"+kind+(j%4),x,y,w,h,route.width*.48,density,inset);
             }
             root.addView(R.id.frames,child);
             j++;
@@ -82,9 +121,9 @@ public class Widget extends AppWidgetProvider {
         return root;
     }
     private static void layer(Context c,RemoteViews view,int id,String resource,
-            double x,double y,int w,int h,double width,double density){
+            double x,double y,int w,int h,double width,double density,int inset){
         double dx=(w-width)*density,dy=(h-width*.75)*density;
         view.setImageViewResource(id,c.getResources().getIdentifier(resource,"drawable",c.getPackageName()));
-        view.setViewPadding(id,(int)(dx*x),(int)(dy*y),(int)(dx*(1-x)),(int)(dy*(1-y)));
+        view.setViewPadding(id,(int)(dx*x),(int)(dy*y),(int)(dx*(1-x)),(int)(dy*(1-y)+inset*density));
     }
 }

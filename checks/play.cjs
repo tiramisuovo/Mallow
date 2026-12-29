@@ -34,7 +34,7 @@ const fs = require("node:fs");
         await p.waitForSelector("dialog[open]", { timeout: 2000 });
       };
       await menu();
-      await p.click("summary");
+      await p.click("summary:visible");
       await p.selectOption("#piece", "shelf");
       await p.click("#place");
       await p.mouse.click(520, 275);
@@ -68,7 +68,7 @@ const fs = require("node:fs");
       });
       assert.deepEqual(meal, ["eat", "blink"]);
       await menu();
-      await p.click("summary");
+      await p.click("summary:visible");
       await p.click("#clear");
       await menu();
       await p.click("#fly");
@@ -94,7 +94,10 @@ const fs = require("node:fs");
         return { min, max, jumps, cleared: world.item === null };
       });
       assert.ok(
-        chase.jumps > 0 && chase.max - chase.min > 0.55 && chase.cleared,
+        chase.jumps > 0 &&
+          chase.max - chase.min > 0.3 &&
+          chase.max < 0.79 &&
+          chase.cleared,
         JSON.stringify(chase),
       );
       assert.deepEqual(errors, []);

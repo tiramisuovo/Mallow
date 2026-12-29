@@ -1,5 +1,17 @@
 // Props are drawn in two layers so rims, fabric and tunnel mouths can occlude paws.
-function prop(g, k, x, y, z, t, layer = false, alpha = 1, angle = 0, load = 0) {
+function prop(
+  g,
+  k,
+  x,
+  y,
+  z,
+  t,
+  layer = false,
+  alpha = 1,
+  angle = 0,
+  load = 0,
+  sky = { kind: "neutral", night: false },
+) {
   const { sin, cos, PI } = Math;
   g.save();
   g.translate(x, y);
@@ -218,6 +230,80 @@ function prop(g, k, x, y, z, t, layer = false, alpha = 1, angle = 0, load = 0) {
         p("M-61 -27 Q0 1 61 -27", null, cream, 3);
       }
       break;
+    case "window": {
+      const kind = sky.kind,
+        night = sky.night,
+        wet = kind === "rain" || kind === "storm",
+        snow = kind === "snow",
+        fog = kind === "fog";
+      box(-66, -109, 132, 103, 10, "#aa7151", "#815439");
+      box(-64, -107, 128, 98, 9, "#ffe6bd");
+      g.save();
+      box(-59, -102, 118, 88, 6, "#dce9e3");
+      g.clip();
+      const horizon = g.createLinearGradient(0, -102, 0, -14);
+      horizon.addColorStop(
+        0,
+        night
+          ? "#202641"
+          : wet
+            ? "#60778f"
+            : snow
+              ? "#a7c4d6"
+              : kind === "clear"
+                ? "#72bdde"
+                : "#a4bfce",
+      );
+      horizon.addColorStop(1, night ? "#786e93" : wet ? "#b3c8ce" : "#fff3d5");
+      box(-60, -103, 120, 92, 0, horizon);
+      if (kind === "clear" || kind === "partly") {
+        if (night) {
+          for (let i = 0; i < 18; i++)
+            dot(-54 + ((i * 37) % 104), -99 + ((i * 23) % 58), 0.8, 0.8, cream);
+          p("M-31 -94 A12 12 0 1 0 -18 -78 Q-35 -76 -31 -94", "#ffecc5");
+        } else {
+          g.shadowColor = "#ffdd84";
+          g.shadowBlur = 12;
+          dot(-32, -79, 12, 12, "#fff3b2");
+          g.shadowBlur = 0;
+        }
+      }
+      if (kind !== "clear" && kind !== "neutral") {
+        for (let i = 0; i < 5; i++) {
+          const u = ((i * 56 + t * 2) % 192) - 96,
+            v = -92 + ((i * 17) % 29);
+          const color = night ? "#616381" : wet ? "#8fa2b4" : "#fff9ea";
+          dot(u, v, 20, 6, color);
+          dot(u - 3, v - 5, 9, 8, color);
+          dot(u + 7, v - 3, 7, 6, color);
+        }
+      }
+      p(
+        "M-60 -42 Q-33 -69 9 -38 Q31 -55 60 -48 V0 H-60Z",
+        night ? "#464564" : "#94b5ae",
+      );
+      p(
+        "M-60 -34 Q-26 -47 8 -30 Q38 -52 60 -28 V0 H-60Z",
+        night ? "#2b344e" : snow ? "#f1f6fa" : "#5b877b",
+      );
+      if (fog) box(-60, -102, 120, 94, 0, "#e7edf2ad");
+      if (kind === "storm" && t % 8 < 0.16)
+        p("M23 -86 L13 -65 H20 L12 -45 L32 -72 H23 L31 -86Z", "#fff5c0");
+      if (wet || snow)
+        for (let i = 0; i < 38; i++) {
+          const v =
+            ((i * 37 + t * (snow ? 12 + (i % 12) : 88 + (i % 32))) % 102) - 108;
+          const u = ((i * 43) % 131) - 63 + (snow ? sin(t + i) * 5 : -v * 0.13);
+          if (wet) p("M" + u + " " + v + "l-2 8", null, "#dcf4ffbe", 1.2);
+          else dot(u, v, 1 + (i % 3) * 0.3, 1 + (i % 3) * 0.3, "#ffffffef");
+        }
+      g.restore();
+      box(-2, -104, 4, 93, 1, "#ffebc9");
+      box(-60, -65, 120, 4, 1, "#ffebc9");
+      box(-74, -14, 148, 12, 4, "#bc7951", cocoa);
+      box(-74, -16, 148, 6, 3, "#ffe1ae", brown);
+      break;
+    }
     case "dish":
       dot(0, -1, 18, 2, "#633d3333");
       p("M-17 -10 Q-15 -1 -10 0 H10 Q15 -1 17 -10Z", sage, pine);

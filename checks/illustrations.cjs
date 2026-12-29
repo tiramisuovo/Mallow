@@ -47,7 +47,7 @@ const fs = require("node:fs");
           speed: a === "walk" ? 0.19 : 0,
           face: 1,
           nap:
-            i === 12 ? "curl" : i === 13 ? "side" : i === 14 ? "back" : "tuck",
+            i === 12 ? "curl" : i === 13 ? "side" : i === 14 ? "loaf" : "tuck",
           s: { coat: 0, anger: 0 },
         };
         if (k) prop(g, k, u, v, 1.28, 1.5);

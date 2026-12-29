@@ -169,7 +169,7 @@ class Mind {
     if (["zoom", "tail", "yawn", "roll", "pounce"].includes(a))
       this.cool[a] = this.t + 18 + 40 * Math.random();
     if (a === "sleep") {
-      this.nap = ["curl", "side", "back", "tuck"][
+      this.nap = ["curl", "side", "loaf", "tuck"][
         Math.floor(Math.random() * 4)
       ];
       this.count(Math.round(this.s.x * 4));

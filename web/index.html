@@ -93,6 +93,7 @@
       font-size: 14px;
       line-height: 1.5;
     }
+    #cities{max-width:100%} #town{padding:9px;border:1px solid #cca58b;border-radius:12px} [hidden]{display:none!important}
     #done {
       float: right;
       background: #814531;
@@ -114,12 +115,22 @@
       <button id="toy">Yarn</button> <button id="bug">Moth</button>
       <button id="fly">Butterfly</button>
     </p>
+    <details id="weatherSettings" hidden>
+      <summary>Window weather</summary>
+      <p>Open-Meteo receives your city search or coordinates rounded to about 10 km. Updates run every 30 minutes while the window is active.</p>
+      <button id="locate">Use current location</button>
+      <p><input id="town" maxlength="70" placeholder="City or town" aria-label="City or town"> <button id="searchTown">Find</button></p>
+      <select id="cities" hidden aria-label="Choose location"></select>
+      <p id="forecast" role="status"></p>
+      <button id="forget">Turn off and forget</button>
+      <p>Weather data by Open-Meteo · CC BY 4.0</p>
+    </details>
     <button id="feed">Offer a treat</button>
     <details>
       <summary>Furniture</summary>
       <p>
         Choose a piece, then tap a free spot. Furniture rests on the ground.
-        Shelves hang where you tap.
+        Shelves hang where you tap. Place a weather window to set your location.
       </p>
       <select id="piece" aria-label="Furniture"></select>
       <button id="place">Place</button>
@@ -160,4 +171,5 @@
   <script src="objects.js"></script>
 
   <script src="app.js"></script>
+  <script src="weather.js"></script>
 </html>

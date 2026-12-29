@@ -51,7 +51,10 @@ class Cat {
       peek = act("peek");
     const curl = mix("curl", a === "sleep" && m.nap === "curl"),
       side = mix("side", a === "sleep" && m.nap === "side"),
-      back = mix("back", a === "roll" || (a === "sleep" && m.nap === "back"));
+      loaf = mix("loaf", a === "sleep" && m.nap === "loaf"),
+      back = a === "sleep" ? 0 : mix("back", a === "roll");
+    // A nap can interrupt a roll. Never carry the roll angle into sleep.
+    if (a === "sleep") pose.back = 0;
     const velocity = Math.abs(m.stride ?? m.speed),
       move = mix("move", clamp(velocity * 7) + chase * 0.65),
       run = mix("run", clamp(velocity * 2 - 0.55));
@@ -225,6 +228,8 @@ class Cat {
         py -= reach * (37 - 6 * groom) + knead * (1 + alternating) * 5;
         px += reach * (19 - 6 * groom) + knead * 5 + 10 * arc;
       }
+      px += (isFront ? -10 : 5) * loaf;
+      py -= 5 * loaf;
       if (back) {
         py -= back * (10 + alternating * 2);
         px += back * (isFront ? -12 : 5);
@@ -371,7 +376,8 @@ class Cat {
       hy =
         s -
         17 +
-        13 * sleep * (1 - back) +
+        13 * sleep * (1 - back) -
+        10 * loaf +
         24 * back +
         7 * stretch +
         8 * sniff +

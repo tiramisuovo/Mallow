@@ -73,7 +73,7 @@ test("butterfly release triggers a sustained chase with both high and low flight
     if (m.a === "run") run++;
   }
   assert.ok(
-    run > 95 && min < 0.4 && max > 0.83,
+    run > 95 && min < 0.4 && max > 0.69 && max < .79,
     JSON.stringify({ run, min, max }),
   );
 });

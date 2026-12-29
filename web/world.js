@@ -2,13 +2,13 @@ const limitPosition =
   typeof module !== "undefined" ? require("./mind").clamp : clamp;
 // [relative weight, minimum lifetime, variation, per-kind cooldown]
 const encounters = {
-  butterfly: [12, 9, 7, 48],
+  butterfly: [12, 10, 3, 48],
   ladybug: [7, 10, 10, 60],
   feather: [9, 8, 5, 55],
   yarn: [8, 9, 5, 55],
   mouse: [6, 8, 7, 62],
   bubble: [7, 7, 7, 60],
-  leaf: [8, 9, 5, 42],
+  leaf: [8, 4, 2, 42],
   bird: [3, 8, 6, 110],
   cup: [4, 12, 8, 120],
   season: [2, 11, 3, 160],
@@ -60,6 +60,11 @@ const furnishings = {
     ["watch", 4],
     ["sniff", 2],
   ],
+  window: [
+    ["watch", 9],
+    ["blink", 2],
+    ["sit", 12],
+  ],
   shelf: [
     ["climb", 1],
     ["watch", 6],
@@ -93,7 +98,9 @@ class World {
     this.large = large;
   }
   place(m, kind) {
-    const keys = Object.keys(furnishings).filter((k) => k !== this.lastItem);
+    const keys = Object.keys(furnishings).filter(
+      (k) => k !== "window" && k !== this.lastItem,
+    );
     kind ??= pick(keys, (k) => m.bias(k));
     this.lastItem = kind;
     const at = m.s.x > 0.5 ? randomRange(0.01, 0.12) : randomRange(0.88, 0.99);
@@ -301,21 +308,25 @@ function trajectory(e, u) {
   switch (k) {
     case "butterfly":
       // Slow down at each turn and dip towards paw height between climbs.
-      const phase = 2 * PI * u,
-        progress = u - 0.047 * sin(3 * phase);
+      const phase = 2 * PI * u;
+      // Start and finish in a glide. Rise out of every dip with no free fall.
       x =
-        0.05 +
-        0.9 * (e.returns ? 0.5 - 0.5 * cos(2 * PI * progress) : progress) +
-        0.024 * sin(3 * t + d);
-      level = 0.62 - 0.31 * cos(phase * 2) + 0.043 * sin(3.5 * t + d);
-      angle = 0.31 * sin(t * 2 + d) + 0.14 * cos(t * 4);
+        0.04 +
+        0.92 * (0.5 - 0.5 * cos(phase * (e.returns ? 1 : 0.5))) +
+        0.019 * sin(2.2 * t + d);
+      level = 0.55 - 0.19 * cos(phase * 1.65) + 0.033 * sin(t * 2.65 + d);
+      angle = 0.22 * sin(t * 1.9 + d) + 0.08 * cos(t * 3);
       break;
     case "ladybug":
       level += 0.025 * sin(12 * u);
       angle = 0.16 * cos(12 * u);
       break;
-    case "feather":
     case "leaf":
+      level = limitPosition(u / 0.89, 0, 1);
+      x = 0.5 + 0.16 * sin(t * 2.5 + d) + 0.12 * cos(t * 0.78 + d);
+      angle = 0.68 * sin(t * 2.5 + d) + 0.6 * u;
+      break;
+    case "feather":
     case "season":
       level = u;
       x = 0.5 + 0.23 * sin(t * 1.3 + d) + 0.12 * cos(t * 0.57);

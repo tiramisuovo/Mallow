@@ -38,7 +38,77 @@ public class Home extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
     int WindowInsetsCompatType(){return android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout();}
+    private int requestId;
+    private static final String COARSE=android.Manifest.permission.ACCESS_COARSE_LOCATION;
+    private void reply(int id,JSONObject payload){
+        runOnUiThread(()->{
+            if(!isDestroyed())web.evaluateJavascript("window.weatherReply?.("+id+","+payload+")",null);
+        });
+    }
+    public void onRequestPermissionsResult(int code,String[] names,int[] results){
+        super.onRequestPermissionsResult(code,names,results);
+        if(code==73){
+            if(results.length>0&&results[0]==0)locate(requestId);
+            else reply(requestId,null);
+        }
+    }
+    private void locate(int id){
+        try {
+            if(checkSelfPermission(COARSE)!=0){
+                requestId=id;
+                requestPermissions(new String[]{COARSE},73);return;
+            }
+            android.location.LocationManager manager=getSystemService(android.location.LocationManager.class);
+            String provider=android.location.LocationManager.NETWORK_PROVIDER;
+            android.location.LocationListener listener=new android.location.LocationListener(){
+                boolean done;
+                public void onLocationChanged(android.location.Location point){
+                    if(done)return;
+                    done=true;
+                    try{
+                        manager.removeUpdates(this);
+                        if(point==null)throw new IllegalStateException();
+                        reply(id,new JSONObject().put("latitude",Math.round(point.getLatitude()*10)/10.)
+                            .put("longitude",Math.round(point.getLongitude()*10)/10.));
+                    }catch(Exception ex){reply(id,null);}
+                }
+                public void onProviderDisabled(String name){onLocationChanged((android.location.Location)null);}
+                public void onProviderEnabled(String name){}
+                public void onStatusChanged(String name,int status,Bundle extras){}
+            };
+            android.location.Location last=manager.getLastKnownLocation(provider);
+            if(last!=null && Math.abs(System.currentTimeMillis()-last.getTime())<600000){
+                listener.onLocationChanged(last);return;
+            }
+            manager.requestSingleUpdate(provider,listener,Looper.getMainLooper());
+            new Handler(Looper.getMainLooper()).postDelayed(()->listener.onLocationChanged((android.location.Location)null),11000);
+        }catch(Exception ex){reply(id,null);}
+    }
     public class Files {
+        @JavascriptInterface public void forgetWeather(){
+            SharedPreferences prefs=getSharedPreferences("cat",MODE_PRIVATE);
+            try {
+                org.json.JSONArray snapshot=new org.json.JSONArray(prefs.getString("state","[]"));
+                if (!snapshot.isNull(12)) {
+                    snapshot.put(12,JSONObject.NULL);
+                    prefs.edit().putString("state",snapshot.toString()).apply();
+                    Widget.refresh(Home.this);
+                }
+            } catch (org.json.JSONException ignored) {}
+        }
+        @JavascriptInterface public void weather(int id,String op,String json){
+            if("locate".equals(op)){runOnUiThread(()->locate(id));return;}
+            new Thread(()->{
+                try{
+                    if("search".equals(op))reply(id,Weather.search(new org.json.JSONArray("["+json+"]").getString(0)));
+                    else if("current".equals(op)){
+                        JSONObject p=new JSONObject(json);
+                        reply(id,Weather.now(p.getDouble("lat"),p.getDouble("lon")));
+                    }else reply(id,null);
+                }catch(Exception e){reply(id,null);}
+            }).start();
+        }
+
         @JavascriptInterface public boolean called(){return getIntent().getBooleanExtra("visit",false);}
         @JavascriptInterface public void write(String json){
             runOnUiThread(()->{

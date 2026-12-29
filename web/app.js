@@ -66,13 +66,13 @@ function resize() {
     W / 175,
     H / 155,
   );
-  floor = H - 8 * z;
-  y = clamp(y ?? floor, 100 * z, floor);
+
   if (settings.space !== "compact" && W >= 230 && H >= 230)
     z = Math.min(z, W / 420, H / 268);
-  floor = H - 8 * z;
+  floor = H - 8 * z - (desk ? 0 : Math.min(52, H * 0.065));
+  y = clamp(y ?? floor, 100 * z, floor);
   // Preserve height on ordinary option changes. Revalidate old supports after resizing.
-  motion.h = Math.min(motion.h, H / z - 118);
+  motion.h = Math.min(motion.h, floor / z - 110);
   motion.flight = null;
   world.resize(W, H, z, settings.space);
   if (world.large && pinned && !world.item) restorePiece();
@@ -122,6 +122,11 @@ function propCenter(f) {
 function eventY(e) {
   const solid = obstacle(world.item, (W - 156 * z) / z);
   let height = 15 + (1 - e.level) * (floor / z - 65);
+  if (e.kind === "butterfly") {
+    // Keep the low passes in reach even on a tall phone.
+    height = 65 + (0.79 - e.level) * Math.min(450, (floor / z - 97) * 1.95);
+  }
+  if (e.kind === "leaf") height = 8 + (1 - e.level) * (floor / z - 30);
   if (["yarn", "cup", "mouse", "ladybug"].includes(e.kind))
     height = { yarn: 14, cup: 11, mouse: 8, ladybug: 6 }[e.kind];
   if (solid && !["yarn", "mouse", "cup", "ladybug"].includes(e.kind)) {
@@ -169,11 +174,13 @@ function placeAt(clientX, clientY) {
     tryAt: m.t + 1,
     height:
       kind === "shelf"
-        ? clamp((floor - clientY) / z, 73, H / z - 158)
+        ? clamp((floor - clientY) / z, 73, floor / z - 150)
         : undefined,
   });
   pinPiece(world.item);
   save();
+  if (kind === "window") weatherPlaced();
+  else weatherStopped();
 }
 function offerTreat() {
   pendingTreat = false;
@@ -216,6 +223,7 @@ function drawThings(layer) {
       clamp(Math.min(m.t - f.born, f.end - m.t) * 1.6),
       0,
       f.load || 0,
+      f.kind === "window" ? weatherScene() : undefined,
     );
   }
   if (e && layer) {
@@ -227,7 +235,7 @@ function drawThings(layer) {
       132 * z + 36,
       130 * z + 36,
     ]);
-    const hit = e.hit ? clamp((m.t - e.hit) * 4) : 0;
+    const hit = e.hit && e.kind !== "butterfly" ? clamp((m.t - e.hit) * 4) : 0;
     prop(
       c,
       e.kind,
@@ -293,7 +301,7 @@ function frame(now) {
       (pressure - (cushion.load || 0)) * (1 - Math.exp(-dt * 8));
   }
   const solid = obstacle(world.item, env.span);
-  const ceiling = H / z - 118;
+  const ceiling = floor / z - 110;
   if (solid?.f.kind === "shelf") {
     solid.top = solid.rim = solid.f.height = clamp(solid.rim, 73, ceiling - 40);
   }
@@ -576,6 +584,7 @@ for (const [kind, label] of Object.entries({
   tunnel: "Tunnel",
   plant: "Plant",
   shelf: "Shelf",
+  window: "Weather window",
 }))
   $("#piece").add(new Option(label, kind));
 $("#place").onclick = () => {
@@ -587,10 +596,12 @@ $("#place").onclick = () => {
 $("#pin").onchange = (e) => {
   if (!world.item) return;
   pinPiece(e.target.checked ? world.item : null);
+  if (!pinned && world.item.kind === "window") weatherStopped();
   world.item.end = pinned ? Infinity : m.t + 35;
 };
 $("#clear").onclick = () => {
   pinPiece(null);
+  weatherStopped();
   stopActivity();
   world.item = null;
   world.change = 0;
@@ -618,6 +629,7 @@ $("#fly").onclick = () => {
   save();
 };
 function openSettings() {
+  weatherControls();
   $("#pin").checked = !!pinned;
   $("#pin").disabled = !world.item;
   if (world.item) $("#piece").value = world.item.kind;
@@ -740,6 +752,7 @@ window.widgetState = () => {
     m.nap,
     pinned?.kind || "",
     pinned?.x ?? 0.5,
+    hasWindow() ? weatherSnapshot() : null,
   ];
 };
 if (mobile && mobile.called && mobile.called()) m.touch("tap", m.s.x);

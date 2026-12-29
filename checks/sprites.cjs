@@ -30,7 +30,7 @@ const fs = require("node:fs");
             hide: 2,
             side: 2,
             curl: 2,
-            back: 2,
+            loaf: 2,
             run: 6,
           })) {
             const rig = new Cat();
@@ -40,7 +40,7 @@ const fs = require("node:fs");
               let speed = a === "walk" ? 0.18 : a === "run" ? 0.54 : 0;
               const pose = {
                 s: { coat, anger: 0 },
-                a: ["curl", "back", "side"].includes(a) ? "sleep" : a,
+                a: ["curl", "loaf", "side"].includes(a) ? "sleep" : a,
                 nap: a,
                 face,
                 speed,
@@ -75,6 +75,22 @@ const fs = require("node:fs");
           out["prop_" + k + j] = icon.toDataURL().split(",")[1];
         }
       }
+      for (const kind of [
+        "clear",
+        "partly",
+        "cloud",
+        "fog",
+        "rain",
+        "snow",
+        "storm",
+      ])
+        for (const night of [true, false]) {
+          g.clearRect(0, 0, 192, 144);
+          prop(g, "window", 96, 129, 1.13, 2, false, 1, 0, 0, { kind, night });
+          out["sky_" + kind + (night ? "_night" : "_day")] = icon
+            .toDataURL()
+            .split(",")[1];
+        }
       icon.width = icon.height = 256;
       g.fillStyle = "#fff2d6";
       g.beginPath();

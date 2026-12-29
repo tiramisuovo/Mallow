@@ -8,6 +8,7 @@ const shapes = {
   cushion: [34, 25, 113],
   blanket: [28, 19, 111],
   platform: [111, 111, 118],
+  window: [13, 13, 120],
   shelf: [73, 73, 124],
   post: [99, null, 59],
   plant: [83, null, 80],
